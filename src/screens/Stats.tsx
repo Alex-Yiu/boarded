@@ -1,0 +1,102 @@
+import { useRef, useState } from 'react';
+import { TopBar } from '../components/ui';
+import { MAX_NAME, saveShowOnShares, saveTravelerName } from '../lib/name';
+import { downloadBlob, exportBackup, importBackup } from '../lib/backup';
+import { EARTH_CIRCUMFERENCE_KM } from '../lib/geo';
+import { BADGES, formatKm, totals, yearOf } from '../lib/stats';
+import type { Badge, Stub } from '../lib/types';
+import { Sticker } from '../stickers/Sticker';
+import { wrapOpen } from './Collection';
+
+export function Stats({ stubs, badges, year, setYear, onBack, onWrap, notify, travelerName, showNameOnShares }: {
+  travelerName: string; showNameOnShares: boolean;
+  stubs: Stub[]; badges: Badge[]; year: number | 'all'; setYear: (y: number | 'all') => void;
+  onBack: () => void; onWrap: (y: number) => void; notify: (t: string) => void;
+}) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const now = new Date();
+  const years = [...new Set([now.getFullYear(), ...stubs.map(yearOf)])].sort((a, b) => b - a);
+  const list = year === 'all' ? stubs : stubs.filter(s => yearOf(s) === year);
+  const t = totals(list);
+  const unlocked = new Map(badges.map(b => [b.id, b.unlockedAt]));
+
+  return (
+    <div>
+      <TopBar title="Stats & badges" onBack={onBack} />
+      <div className="years">
+        {years.map(y => <button key={y} className={`year-tab ${y === year ? 'on' : ''}`} onClick={() => setYear(y)}>{y}</button>)}
+        <button className={`year-tab ${year === 'all' ? 'on' : ''}`} onClick={() => setYear('all')}>ALL</button>
+      </div>
+
+      <div className="tiles">
+        <div className="tile red"><div className="n">{t.flights}</div><div className="l">Flights</div></div>
+        <div className="tile yellow"><div className="n">{formatKm(t.km)}</div><div className="l">km flown (about)</div></div>
+        <div className="tile"><div className="n">{t.airports.length}</div><div className="l">Airports</div></div>
+        <div className="tile"><div className="n">{t.countries.length}</div><div className="l">Countries</div></div>
+      </div>
+      <p className="hint" style={{ margin: '10px 4px 0' }}>
+        That's {((t.km / EARTH_CIRCUMFERENCE_KM) * 100).toFixed(t.km < 4000 ? 1 : 0)}% of the way around the Earth. Distances are straight lines between airports, so the real number is a little higher.
+      </p>
+
+      {year !== 'all' && (
+        <button className="btn block yellow" style={{ marginTop: 18 }} disabled={!wrapOpen(year) || !list.length} onClick={() => onWrap(year)}>
+          ✦ Open your {year} Wrap
+        </button>
+      )}
+      {year !== 'all' && !wrapOpen(year) && <p className="hint" style={{ textAlign: 'center' }}>Your {year} Wrap opens on 1 December.</p>}
+      {year !== 'all' && wrapOpen(year) && !list.length && <p className="hint" style={{ textAlign: 'center' }}>Add a flight from {year} to get a Wrap.</p>}
+
+      <div className="section-title"><h2 className="h2">Badges</h2><span className="eyebrow">{unlocked.size}/{BADGES.length}</span></div>
+      <div className="badges">
+        {BADGES.map(b => {
+          const on = unlocked.has(b.id);
+          return (
+            <div key={b.id} className={`badge ${on ? '' : 'locked'}`}>
+              <div className="ico">{b.sticker ? <Sticker id={b.sticker} size={50} style={on ? undefined : { filter: 'grayscale(1)' }} /> : on ? '🏅' : '🔒'}</div>
+              <div><div className="t">{b.title}</div><div className="d">{b.description}{b.sticker ? ' · rare sticker' : ''}</div></div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="section-title"><h2 className="h2">Your name</h2></div>
+      <div className="card" style={{ display: 'grid', gap: 14 }}>
+        <div className="field">
+          <label htmlFor="settings-name">Printed on your stubs</label>
+          <input id="settings-name" className="input" defaultValue={travelerName} key={travelerName} maxLength={MAX_NAME} placeholder="Your name or a nickname"
+            style={{ fontFamily: 'var(--f-code)', fontWeight: 900, fontSize: 24, textTransform: 'uppercase', padding: '8px 14px' }}
+            onBlur={e => { if (e.target.value.trim() !== travelerName) { saveTravelerName(e.target.value); notify(e.target.value.trim() ? 'Name saved' : 'Name removed'); } }} />
+          <div className="hint">You type this yourself. The name in the barcode is never read or kept.</div>
+        </div>
+        <label className="switch">
+          <input type="checkbox" checked={showNameOnShares} onChange={e => saveShowOnShares(e.target.checked)} />
+          <span><b>Show my name on shared images</b><br /><span className="hint">Off: shared stubs and your Wrap card stay anonymous.</span></span>
+        </label>
+      </div>
+
+      <div className="section-title"><h2 className="h2">Backup</h2></div>
+      <div className="card" style={{ display: 'grid', gap: 12 }}>
+        <p style={{ margin: 0, fontSize: 15 }}>Everything lives on this phone only. Save one backup file to move your collection to a new phone, or keep it safe if the browser is cleared.</p>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <button className="btn small" disabled={busy || !stubs.length} onClick={async () => {
+            setBusy(true);
+            downloadBlob(await exportBackup(), `boarded-backup-${new Date().toISOString().slice(0, 10)}.json`);
+            setBusy(false); notify('Backup saved');
+          }}>Save backup file</button>
+          <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={async e => {
+            const f = e.target.files?.[0]; if (!f) return;
+            try { const n = await importBackup(f); notify(`Restored ${n} stub${n === 1 ? '' : 's'}`); }
+            catch (err) { notify((err as Error).message); }
+            e.target.value = '';
+          }} />
+          <button className="btn small secondary" onClick={() => fileRef.current?.click()}>Restore from file</button>
+        </div>
+      </div>
+
+      <p className="hint" style={{ textAlign: 'center', marginTop: 26 }}>
+        Boarded v1 · No accounts, no server, no tracking.<br />Airport data: OurAirports (public domain).
+      </p>
+    </div>
+  );
+}
