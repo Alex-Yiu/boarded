@@ -1,5 +1,4 @@
 import { cabinFromCompartment, dateFromJulian, formatFlight, proposeYear, toISODate, type ParsedPass } from './bcbp';
-import { pickStickers } from './stickers';
 import type { Stub } from './types';
 
 export interface Draft extends Omit<Stub, 'id' | 'createdAt'> {
@@ -18,7 +17,7 @@ export function draftsFromPass(p: ParsedPass, source: 'scan' | 'sample', today =
       julian: leg.julianDay, proposedYear: year,
       flightNo: formatFlight(leg.carrier, leg.flightNumber),
       seat: leg.seat, cabinClass: cabinFromCompartment(leg.compartment),
-      stickers: pickStickers(leg.to), note: '', mood: '', source,
+      stickers: [], note: '', source, // stickers are opt-in
     };
   });
 }

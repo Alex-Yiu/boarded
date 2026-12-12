@@ -22,8 +22,8 @@ Camera scanning needs HTTPS (or localhost). On Vercel that's automatic.
 |---|---|---|
 | 1 | Scan (camera) or upload a screenshot; ZXing reads PDF417 / Aztec / QR | `src/screens/Scan.tsx`, `src/lib/scan.ts` |
 | 2 | Instant ticket stub with a "printing" animation | `src/components/StubCard.tsx`, `src/screens/NewStub.tsx` |
-| 3 | 2–3 destination stickers, tilted −12° to +12°, tilt saved; tap to swap or remove | `src/stickers/`, `src/lib/stickers.ts` |
-| 4 | Photo (on the back), one line of text, mood emoji | `NewStub.tsx` |
+| 3 | Optional stickers (up to 3), suggested from the destination; tilt saved; tap one on the stub to remove it | `src/stickers/`, `src/lib/stickers.ts` |
+| 4 | Photo (on the back), one line of text, name on the stub | `NewStub.tsx` |
 | 5 | Collection: year tabs, stubs stacked by month, tap to flip | `Collection.tsx`, `Detail.tsx` |
 | 6 | Stats and badges, with rare stickers unlocked by badges | `Stats.tsx`, `src/lib/stats.ts` |
 | 7 | Travel Wrap: one year, tap-through slides, 1080×1920 share card; opens 1 December | `Wrap.tsx` |
@@ -31,6 +31,9 @@ Camera scanning needs HTTPS (or localhost). On Vercel that's automatic.
 | 9 | One-file backup and restore, with a reminder every 3 weeks | `src/lib/backup.ts` |
 
 ## Privacy, in code
+
+The user-facing version lives on the Privacy page (`src/screens/Privacy.tsx`).
+
 
 - `src/lib/bcbp.ts` skips over the passenger name and booking reference while parsing. They are never returned, so they can't be stored. There's a test for this.
 - Uploaded screenshots are decoded and then dropped. The file input is cleared, and nothing but the parsed fields is saved.
@@ -44,8 +47,10 @@ Boarding passes store the day of the year (1–366) but not the year. `proposeYe
 
 ## Design
 
-- **Fonts:** Bagel Fat One (brand and headings), Big Shoulders Display (airport codes, airport-board feel), Bricolage Grotesque (UI), Martian Mono (ticket fields), Gochi Hand (handwritten notes). All are bundled through Fontsource, so they work offline.
-- **Stickers:** 18 hand-built SVG characters: Tropical, City and Mountain sets, Classic for untagged airports, plus 3 rare stickers. The die-cut white border, drop shadow and paper grain come from one SVG filter in `Sticker.tsx`, so a new sticker is just a drawing. Add it to `art.tsx` and list it in `src/lib/themes.ts`.
+- **Look:** warm paper background, flat cards, ink-black buttons, one red accent. The stubs and character stickers carry the personality, and the interface stays quiet around them.
+- **Fonts:** Big Shoulders Display (airport codes, numbers, the wordmark), Archivo at full width and bold (headings and the Wrap), Instrument Sans (interface), Martian Mono (ticket labels). All are bundled through Fontsource, so they work offline.
+- **Flag headers:** each stub's header strip is drawn from the destination country's flag (`src/components/Flag.tsx`, 50 countries hand-drawn so far). Countries without a design yet use the theme color.
+- **Stickers:** 18 hand-built SVG characters: Tropical, City and Mountain sets, Classic for untagged airports, plus 3 rare stickers. They're opt-in. The new-stub screen suggests the set for the destination, and you add up to 3. The die-cut border, shadow and grain come from one SVG filter in `Sticker.tsx`, so a new sticker is just a drawing. Add it to `art.tsx` and list it in `src/lib/themes.ts`.
 
 ## Airport data
 

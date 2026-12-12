@@ -1,4 +1,5 @@
-import { AnimatePresence, motion } from 'framer-motion';
+import { animate, AnimatePresence, motion, useMotionValue, useTransform } from 'framer-motion';
+import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 
 export function TopBar({ title, onBack, right }: { title?: ReactNode; onBack?: () => void; right?: ReactNode }) {
@@ -9,6 +10,14 @@ export function TopBar({ title, onBack, right }: { title?: ReactNode; onBack?: (
       {right ?? <span style={{ width: 44 }} />}
     </div>
   );
+}
+
+/** Number that counts up whenever its value changes. */
+export function Count({ to }: { to: number }) {
+  const v = useMotionValue(0);
+  const text = useTransform(v, n => Math.round(n).toLocaleString('en-US'));
+  useEffect(() => { const c = animate(v, to, { duration: 1.1, ease: [0.2, 0.8, 0.2, 1] }); return c.stop; }, [to, v]);
+  return <motion.span>{text}</motion.span>;
 }
 
 export function Sheet({ open, onClose, children }: { open: boolean; onClose: () => void; children: ReactNode }) {
@@ -30,6 +39,8 @@ export function Sheet({ open, onClose, children }: { open: boolean; onClose: () 
 
 const PATHS: Record<string, ReactNode> = {
   back: <path d="M15 5l-7 7 7 7" />,
+  arrow: <path d="M5 12h14M13 6l6 6-6 6" />,
+  plus: <path d="M12 5v14M5 12h14" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
   chart: <path d="M5 19V11M12 19V5M19 19v-6" />,
   scan: <><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3" /><path d="M7 12h10" /></>,

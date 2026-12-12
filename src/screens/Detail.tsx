@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 import { useRef, useState } from 'react';
 import { StubBack, StubFront } from '../components/StubCard';
+import { Tilt } from '../components/Tilt';
 import { Icon, Sheet, TopBar } from '../components/ui';
 import { db } from '../lib/db';
 import { routeKm } from '../lib/geo';
@@ -45,9 +46,11 @@ export function Detail({ stub, serial, travelerName, showNameOnShares, onBack, o
       <div className="flip" style={{ marginTop: 18, padding: '0 4px' }} onClick={() => setFlipped(f => !f)}>
         <motion.div className="flip-inner" animate={{ rotateY: flipped ? 180 : 0 }} transition={{ type: 'spring', stiffness: 160, damping: 18 }}>
           <div className="flip-face" style={{ padding: '18px 8px 0' }}>
-            <div ref={frontRef} style={{ padding: '22px 14px 12px', margin: '-22px -14px -12px' }}>
-              <StubFront stub={stub} serial={serial} name={nameShown} />
-            </div>
+            <Tilt max={7}>
+              <div ref={frontRef} style={{ padding: '22px 14px 12px', margin: '-22px -14px -12px' }}>
+                <StubFront stub={stub} serial={serial} name={nameShown} />
+              </div>
+            </Tilt>
           </div>
           <div className="flip-face flip-back" style={{ padding: '18px 8px 0' }}><StubBack stub={stub} /></div>
         </motion.div>

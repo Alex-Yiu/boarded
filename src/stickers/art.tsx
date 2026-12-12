@@ -512,7 +512,7 @@ function Medal(p: P) {
       <path d="M42,8 L48,8 L60,42" stroke={W} strokeWidth={3} fill="none" />
       <circle cx="60" cy="76" r="32" fill={`url(#${p}g)`} {...line(G.ink, 2.6)} />
       <circle cx="60" cy="76" r="24" fill="none" stroke={G.ink} strokeWidth={1.6} strokeDasharray="2 3" />
-      <text x="60" y="84" textAnchor="middle" fontFamily="'Bagel Fat One', sans-serif" fontSize="22" fill={G.ink}>10K</text>
+      <text x="60" y="84" textAnchor="middle" fontFamily="'Big Shoulders Display', sans-serif" fontWeight={900} fontSize="24" fill={G.ink}>10K</text>
       <Sparkle x={94} y={56} s={6} fill={G.g1} ink={G.ink} />
     </>
   );

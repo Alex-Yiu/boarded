@@ -6,7 +6,6 @@ import { BcbpError, parseBcbp } from '../lib/bcbp';
 import { draftsFromPass, type Draft } from '../lib/draft';
 import { randomSampleBcbp } from '../lib/sample';
 import { readImage, readImageFile, warmUpScanner } from '../lib/scan';
-import { pickStickers } from '../lib/stickers';
 import type { CabinClass } from '../lib/types';
 
 type CamState = 'idle' | 'starting' | 'live' | 'denied' | 'unavailable';
@@ -112,14 +111,14 @@ export function Scan({ onBack, onDrafts }: { onBack: () => void; onDrafts: (d: D
         )}
         {cam !== 'live' && (
           <div className="scan-off">
-            <div style={{ fontSize: 42 }}>📷</div>
+            <div style={{ opacity: .6 }}><Icon name="camera" size={34} /></div>
             <div style={{ fontWeight: 700 }}>
               {cam === 'starting' ? 'Starting the camera…'
                 : cam === 'denied' ? 'Camera access is off. You can still upload a screenshot.'
                 : cam === 'unavailable' ? 'No camera here. Upload a screenshot instead.'
                 : 'Camera is off'}
             </div>
-            {(cam === 'denied' || cam === 'idle') && <button className="btn small yellow" onClick={startCamera}>Turn on camera</button>}
+            {(cam === 'denied' || cam === 'idle') && <button className="btn small light" onClick={startCamera}>Turn on camera</button>}
           </div>
         )}
       </div>
@@ -161,7 +160,7 @@ function AirportField({ label, value, onChange }: { label: string; value: Airpor
     <div className="field" style={{ position: 'relative' }}>
       <label>{label}</label>
       <input className="input" value={q} placeholder="Code or city" autoCapitalize="characters"
-        style={{ fontFamily: 'var(--f-code)', fontWeight: 900, fontSize: 22, padding: '8px 12px' }}
+        style={{ fontFamily: 'var(--f-display)', fontWeight: 800, fontSize: 22, padding: '9px 13px', textTransform: 'uppercase' }}
         onChange={e => { setQ(e.target.value); setOpen(true); const a = getAirport(e.target.value); onChange(a && e.target.value.length === 3 ? a : null); }}
         onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)} />
       {value && !open && <div className="hint">{value.city}, {value.countryName}</div>}
@@ -190,7 +189,7 @@ function ManualEntry({ onDone }: { onDone: (d: Draft) => void }) {
     <form onSubmit={e => {
       e.preventDefault();
       if (!ok) return;
-      onDone({ from: from!.code, to: to!.code, date, flightNo: flight.toUpperCase().replace(/^([A-Z0-9]{2})\s*(\d)/, '$1 $2').trim(), seat: seat.toUpperCase().trim(), cabinClass: cabin, stickers: pickStickers(to!.code), note: '', mood: '', source: 'manual' });
+      onDone({ from: from!.code, to: to!.code, date, flightNo: flight.toUpperCase().replace(/^([A-Z0-9]{2})\s*(\d)/, '$1 $2').trim(), seat: seat.toUpperCase().trim(), cabinClass: cabin, stickers: [], note: '', source: 'manual' });
     }} style={{ display: 'grid', gap: 14 }}>
       <h2 className="h2">Enter a flight</h2>
       <div className="grid2">

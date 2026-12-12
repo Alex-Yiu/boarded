@@ -20,7 +20,6 @@ export interface Stub {
   note: string;
   /** Name printed on this stub only. Empty = use the name from settings. Typed by the user, never read from the barcode. */
   travelerName?: string;
-  mood: string;
   source: 'scan' | 'manual' | 'sample';
   createdAt: number;
 }

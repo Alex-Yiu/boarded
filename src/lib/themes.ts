@@ -11,13 +11,13 @@ export interface ThemeDef {
 }
 
 export const THEMES: Record<'tropical' | 'city' | 'mountain' | 'default', ThemeDef> = {
-  tropical: { id: 'tropical', label: 'Tropical', vibe: 'Tropical', accent: '#14a394', accent2: '#f6dba6', ink: '#0b4f49',
+  tropical: { id: 'tropical', label: 'Tropical', vibe: 'Tropical', accent: '#0f8a7e', accent2: '#f6dba6', ink: '#0b4f49',
     stickers: ['tropical-coconut', 'tropical-palm', 'tropical-wave', 'tropical-sun'] },
-  city: { id: 'city', label: 'City', vibe: 'Big City', accent: '#3b4660', accent2: '#ffc83a', ink: '#1a2031',
+  city: { id: 'city', label: 'City', vibe: 'Big City', accent: '#2c3448', accent2: '#ffc83a', ink: '#1a2031',
     stickers: ['city-taxi', 'city-skyline', 'city-neon', 'city-coffee'] },
-  mountain: { id: 'mountain', label: 'Mountain', vibe: 'Mountain', accent: '#2c7a4b', accent2: '#cfe8b4', ink: '#103b22',
+  mountain: { id: 'mountain', label: 'Mountain', vibe: 'Mountain', accent: '#2d6a47', accent2: '#cfe8b4', ink: '#103b22',
     stickers: ['mountain-peak', 'mountain-pine', 'mountain-boot', 'mountain-fire'] },
-  default: { id: 'default', label: 'Classic', vibe: 'Free-spirited', accent: '#ff4433', accent2: '#ffd3cb', ink: '#7a1410',
+  default: { id: 'default', label: 'Classic', vibe: 'Free-spirited', accent: '#16181d', accent2: '#ffd3cb', ink: '#7a1410',
     stickers: ['default-plane', 'default-suitcase', 'default-passport'] },
 };
 

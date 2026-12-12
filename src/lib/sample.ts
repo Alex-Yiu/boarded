@@ -10,7 +10,7 @@ export function makeBcbp(o: { from: string; to: string; carrier: string; flight:
 const ROUTES = [
   ['MNL', 'ENI', 'PR', '2524'], ['BXU', 'MNL', '5J', '788'], ['MNL', 'NRT', 'PR', '428'], ['CEB', 'IAO', 'PR', '2367'],
   ['MNL', 'KTM', 'PR', '536'], ['MNL', 'SIN', '5J', '803'], ['MNL', 'MPH', '5J', '895'], ['MNL', 'ICN', 'PR', '468'],
-  ['CEB', 'BAG', 'PR', '2131'], ['MNL', 'DPS', 'PR', '535'], ['MNL', 'ZQN', 'NZ', '7'], ['MNL', 'PPS', 'Z2', '423'],
+  ['MNL', 'TAG', 'PR', '2775'], ['MNL', 'DPS', 'PR', '535'], ['MNL', 'ZQN', 'NZ', '7'], ['MNL', 'PPS', 'Z2', '423'],
 ];
 const SEATS = ['12A', '23F', '14C', '31B', '7D', '18A', '40K', '21E'];
 

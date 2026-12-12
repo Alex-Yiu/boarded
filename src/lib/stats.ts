@@ -1,6 +1,7 @@
 import { getAirport, cityName } from './airports';
 import { EARTH_CIRCUMFERENCE_KM, routeKm } from './geo';
 import { THEMES } from './themes';
+import { themeForAirport } from './stickers';
 import type { Stub } from './types';
 
 export const yearOf = (s: Stub) => +s.date.slice(0, 4);
@@ -73,8 +74,9 @@ export function buildWrap(all: Stub[], year: number): Wrap {
   for (const s of stubs) { const t = seatType(s.seat); if (t) seats[t]++; }
   const seatTop = (Object.entries(seats) as [SeatType, number][]).sort((a, b) => b[1] - a[1])[0];
 
+  // Travel vibe comes from where you flew to (stickers are optional now).
   const themes = new Map<string, number>();
-  for (const s of stubs) for (const st of s.stickers) if (st.theme in THEMES) themes.set(st.theme, (themes.get(st.theme) ?? 0) + 1);
+  for (const s of stubs) { const t = themeForAirport(s.to).id; if (t !== 'default') themes.set(t, (themes.get(t) ?? 0) + 1); }
   const vibe = [...themes].sort((a, b) => b[1] - a[1])[0]?.[0] as Wrap['vibe'] | undefined;
 
   const months = new Array(12).fill(0);
@@ -98,18 +100,18 @@ export function buildWrap(all: Stub[], year: number): Wrap {
 /* ---------------- badges ---------------- */
 
 export interface BadgeDef {
-  id: string; title: string; description: string; sticker?: string; // rare sticker unlocked
+  id: string; title: string; short: string; description: string; sticker?: string; // rare sticker unlocked
   test: (all: Stub[], t: Totals) => boolean;
 }
 
 export const BADGES: BadgeDef[] = [
-  { id: 'first-flight', title: 'Wheels Up', description: 'Your first stub', test: a => a.length >= 1 },
-  { id: 'first-international', title: 'Passport Stamped', description: 'First international flight', sticker: 'rare-goldplane', test: a => a.some(isInternational) },
-  { id: 'five-flights', title: 'Frequent-ish Flyer', description: '5 flights', test: a => a.length >= 5 },
-  { id: 'ten-airports', title: 'Hub Hopper', description: '10 different airports', test: (_, t) => t.airports.length >= 10 },
-  { id: 'three-countries', title: 'Border Hopper', description: '3 countries', test: (_, t) => t.countries.length >= 3 },
-  { id: '10k-club', title: '10,000 km Club', description: 'About 10,000 km flown', sticker: 'rare-medal', test: (_, t) => t.km >= 10000 },
-  { id: 'around-earth', title: 'Once Around the Earth', description: '40,075 km flown', sticker: 'rare-globe', test: (_, t) => t.km >= EARTH_CIRCUMFERENCE_KM },
+  { id: 'first-flight', title: 'Wheels Up', short: '1', description: 'Your first stub', test: a => a.length >= 1 },
+  { id: 'first-international', title: 'Passport Stamped', short: 'INTL', description: 'First international flight', sticker: 'rare-goldplane', test: a => a.some(isInternational) },
+  { id: 'five-flights', title: 'Frequent-ish Flyer', short: '5', description: '5 flights', test: a => a.length >= 5 },
+  { id: 'ten-airports', title: 'Hub Hopper', short: '10', description: '10 different airports', test: (_, t) => t.airports.length >= 10 },
+  { id: 'three-countries', title: 'Border Hopper', short: '3', description: '3 countries', test: (_, t) => t.countries.length >= 3 },
+  { id: '10k-club', title: '10,000 km Club', short: '10K', description: 'About 10,000 km flown', sticker: 'rare-medal', test: (_, t) => t.km >= 10000 },
+  { id: 'around-earth', title: 'Once Around the Earth', short: '40K', description: '40,075 km flown', sticker: 'rare-globe', test: (_, t) => t.km >= EARTH_CIRCUMFERENCE_KM },
 ];
 
 export function earnedBadges(all: Stub[]): BadgeDef[] {

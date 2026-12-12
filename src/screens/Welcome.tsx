@@ -1,53 +1,52 @@
 import { motion } from 'framer-motion';
 import { useState } from 'react';
-import { MAX_NAME } from '../lib/name';
-import { Sticker } from '../stickers/Sticker';
+import { StubFront, type StubData } from '../components/StubCard';
+import { cleanName, MAX_NAME } from '../lib/name';
+import { Tilt } from '../components/Tilt';
 
-const FLOATERS = [
-  { id: 'tropical-coconut', x: 2, y: 30, s: 112, r: -10 },
-  { id: 'city-taxi', x: 64, y: 0, s: 120, r: 8 },
-  { id: 'mountain-peak', x: 36, y: 120, s: 130, r: -4 },
-  { id: 'default-plane', x: 0, y: 170, s: 110, r: 12 },
-  { id: 'tropical-wave', x: 68, y: 150, s: 104, r: -8 },
-  { id: 'city-neon', x: 30, y: 8, s: 84, r: 14 },
-];
+const today = new Date();
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const HERO: StubData = {
+  from: 'MNL', to: 'ENI', date: iso(today), flightNo: 'PR 2524', seat: '2A', cabinClass: 'Economy',
+  stickers: [{ id: 'tropical-coconut', theme: 'tropical', tilt: -8 }, { id: 'tropical-wave', theme: 'tropical', tilt: 9 }],
+};
 
-export function Welcome({ onScan, onSample }: { onScan: (name: string) => void; onSample: (name: string) => void }) {
+export function Welcome({ onScan, onSample, onPrivacy }: { onScan: (name: string) => void; onSample: (name: string) => void; onPrivacy: () => void }) {
   const [name, setName] = useState('');
   return (
     <div className="welcome">
-      <div className="hero">
-        {FLOATERS.map((f, i) => (
-          <motion.div key={f.id} style={{ position: 'absolute', left: `${f.x}%`, top: f.y }}
-            initial={{ scale: 0, rotate: f.r - 30 }} animate={{ scale: 1, rotate: f.r, y: [0, -6, 0] }}
-            transition={{ scale: { type: 'spring', stiffness: 300, damping: 13, delay: 0.1 + i * 0.09 }, rotate: { type: 'spring', delay: 0.1 + i * 0.09 }, y: { repeat: Infinity, duration: 3 + i * 0.4, ease: 'easeInOut', delay: 1 + i * 0.2 } }}>
-            <Sticker id={f.id} size={f.s} />
+      <div className="wordmark" style={{ fontSize: 20 }}>Boarded<i>.</i></div>
+
+      <motion.h1 className="h1" style={{ fontSize: 34, marginTop: 34 }} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .6 }}>
+        Turn boarding passes into a <em>collection.</em>
+      </motion.h1>
+      <motion.p className="lede" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: .2, duration: .6 }}>
+        Scan a pass and it becomes a ticket stub you keep. Everything stays on your phone.
+      </motion.p>
+
+      <div className="stage">
+        <motion.div initial={{ y: 30, rotate: 0, opacity: 0 }} animate={{ y: 0, rotate: 2.5, opacity: 1 }} transition={{ delay: .3, type: 'spring', stiffness: 120, damping: 16 }}>
+          <motion.div animate={{ y: [0, -6, 0] }} transition={{ repeat: Infinity, duration: 4.5, ease: 'easeInOut', delay: 1.6 }}>
+            <Tilt><StubFront stub={HERO} name={cleanName(name) || undefined} popStickers /></Tilt>
           </motion.div>
-        ))}
-      </div>
-      <div className="brand logo">boarded</div>
-      <p className="pitch">Turn boarding passes<br />into a collection.</p>
-
-      <div className="card privacy">
-        <div className="hook">Never post your boarding pass again. Share your stub instead.</div>
-        <ul>
-          <li><span className="tick">✓</span><span><b>Read on your phone.</b> Nothing is uploaded. There's no server.</span></li>
-          <li><span className="tick">✓</span><span><b>Name and booking code thrown away</b> the moment the barcode is read.</span></li>
-          <li><span className="tick">✓</span><span><b>Your photo of the pass isn't kept.</b> Only the route, date, flight and seat.</span></li>
-        </ul>
+        </motion.div>
       </div>
 
-      <div className="field" style={{ marginTop: 22 }}>
-        <label htmlFor="welcome-name">What should we print on your stubs?</label>
-        <input id="welcome-name" className="input" value={name} maxLength={MAX_NAME} placeholder="Your name or a nickname (optional)"
-          autoComplete="given-name" onChange={e => setName(e.target.value)}
-          style={{ fontFamily: 'var(--f-code)', fontWeight: 900, fontSize: 24, textTransform: 'uppercase', padding: '8px 14px' }} />
-        <div className="hint">Only on this phone, and you choose whether it shows on anything you share.</div>
+      <div className="field">
+        <label htmlFor="welcome-name">Name on your stubs · optional</label>
+        <input id="welcome-name" className="input code" value={name} maxLength={MAX_NAME} placeholder="Your name or a nickname"
+          autoComplete="given-name" onChange={e => setName(e.target.value)} />
       </div>
 
-      <div style={{ display: 'grid', gap: 10, marginTop: 18 }}>
+      <div style={{ display: 'grid', gap: 6, marginTop: 22 }}>
         <button className="btn block" onClick={() => onScan(name)}>Scan your first pass</button>
-        <button className="link" onClick={() => onSample(name)}>No pass handy? Try a sample one</button>
+        <button className="link" onClick={() => onSample(name)}>Try it with a sample pass</button>
+      </div>
+
+      <div className="foot">
+        <button className="link" style={{ fontSize: 13 }} onClick={onPrivacy}>Privacy</button>
+        <span style={{ alignSelf: 'center' }}>·</span>
+        <span style={{ alignSelf: 'center' }}>No accounts. No tracking.</span>
       </div>
     </div>
   );

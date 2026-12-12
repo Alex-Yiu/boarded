@@ -3,17 +3,18 @@ import { useRef, useState } from 'react';
 import { StubFront } from '../components/StubCard';
 import { Sheet, TopBar } from '../components/ui';
 import { usePhotoUrl } from '../components/usePhotoUrl';
+import { cityName } from '../lib/airports';
 import { db, newId } from '../lib/db';
 import { withYear, type Draft } from '../lib/draft';
-import { compressPhoto } from '../lib/photo';
 import { cleanName, MAX_NAME } from '../lib/name';
-import { randomTilt } from '../lib/stickers';
+import { compressPhoto } from '../lib/photo';
+import { randomTilt, themeForAirport } from '../lib/stickers';
 import { THEMES } from '../lib/themes';
-import type { Stub } from '../lib/types';
+import type { PlacedSticker, Stub } from '../lib/types';
 import { STICKERS } from '../stickers/art';
 import { Sticker } from '../stickers/Sticker';
 
-export const MOODS = ['🥳', '😍', '🤩', '😌', '🥹', '😴', '😬', '🤯'];
+const MAX_STICKERS = 3;
 
 interface Props {
   drafts: Draft[];
@@ -28,7 +29,7 @@ export function NewStub({ drafts, editing, unlockedRare, travelerName, onDone, o
   const [i, setI] = useState(0);
   const [d, setD] = useState<Draft>(drafts[0]);
   const [saved, setSaved] = useState<string[]>([]);
-  const [pick, setPick] = useState<number | null>(null); // sticker slot being edited, -1 = add
+  const [browse, setBrowse] = useState(false);
   const [busy, setBusy] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);
   const photoUrl = usePhotoUrl(d.photo);
@@ -36,7 +37,25 @@ export function NewStub({ drafts, editing, unlockedRare, travelerName, onDone, o
 
   const update = (patch: Partial<Draft>) => setD(x => ({ ...x, ...patch }));
   const year = +d.date.slice(0, 4);
-  const yearChoices = d.julian ? [...new Set([year - 1, year, Math.min(year + 1, thisYear)])] : [];
+  const minYear = 1990, maxYear = thisYear + 1;
+  const setYear = (y: number) => {
+    y = Math.min(maxYear, Math.max(minYear, y));
+    if (d.julian) { setD(withYear(d, y)); return; }
+    const [, mm, dd] = d.date.split('-');
+    const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+    update({ date: `${y}-${mm}-${mm === '02' && dd === '29' && !leap ? '28' : dd}` });
+  };
+  const prettyDate = new Date(`${d.date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'long' });
+  const theme = themeForAirport(d.to);
+  const has = (id: string) => d.stickers.some(s => s.id === id);
+  const full = d.stickers.length >= MAX_STICKERS;
+
+  const toggleSticker = (id: string) => {
+    if (has(id)) { update({ stickers: d.stickers.filter(s => s.id !== id) }); return; }
+    if (full) return;
+    const t = (STICKERS[id]?.theme ?? 'default') as PlacedSticker['theme'];
+    update({ stickers: [...d.stickers, { id, theme: t, tilt: randomTilt() }] });
+  };
 
   const save = async () => {
     setBusy(true);
@@ -49,110 +68,114 @@ export function NewStub({ drafts, editing, unlockedRare, travelerName, onDone, o
     else onDone(ids);
   };
 
-  const setSticker = (id: string) => {
-    const theme = (STICKERS[id]?.theme ?? 'default') as Stub['stickers'][number]['theme'];
-    const next = [...d.stickers];
-    if (pick === -1) next.push({ id, theme, tilt: randomTilt() });
-    else if (pick !== null) next[pick] = { ...next[pick], id, theme };
-    update({ stickers: next });
-    setPick(null);
-  };
-
   return (
     <div>
       <TopBar title={editing ? 'Edit stub' : drafts.length > 1 ? `Flight ${i + 1} of ${drafts.length}` : 'New stub'} onBack={onCancel} />
 
       <div className="printer" key={i}>
-        {!editing && <div className="printer-slot"><span className="led" /><span className="slit" /><span className="led" style={{ background: '#ffc83a', boxShadow: '0 0 8px #ffc83a' }} /></div>}
+        {!editing && <div className="printer-slot" />}
         <div className={editing ? '' : 'printer-out'}>
           <div className={editing ? '' : 'printer-clip'}>
-            <motion.div
-              initial={editing ? false : { y: '-105%' }}
-              animate={{ y: '0%' }}
-              transition={{ duration: 1.1, ease: [0.3, 0.9, 0.4, 1] }}>
-              <StubFront stub={d} name={d.travelerName || travelerName} popStickers={!editing} onStickerTap={idx => setPick(idx)} selectedSticker={pick} />
+            <motion.div initial={editing ? false : { y: '-105%' }} animate={{ y: '0%' }} transition={{ duration: 1.2, ease: [0.25, 0.9, 0.35, 1] }}>
+              <StubFront stub={d} name={d.travelerName || travelerName} popStickers={false}
+                onStickerTap={idx => update({ stickers: d.stickers.filter((_, k) => k !== idx) })} />
             </motion.div>
           </div>
         </div>
       </div>
-      <p className="hint" style={{ textAlign: 'center', margin: '6px 0 0' }}>Tap a sticker to swap or remove it.</p>
 
       <div className="editor">
-        {d.julian && (
-          <div className="section">
-            <div className="eyebrow">Which year was this flight?</div>
-            <div className="chips">
-              {yearChoices.map(y => (
-                <button key={y} className={`chip ${y === year ? 'on' : ''}`} onClick={() => setD(withYear(d, y))}>
-                  {y}{y === d.proposedYear ? ' · our guess' : ''}
-                </button>
-              ))}
+        <div className="section">
+          <div className="eyebrow">Flight date</div>
+          <div className="date-row">
+            <div style={{ minWidth: 0 }}>
+              <div className="date-day">{prettyDate}</div>
+              {d.julian ? (
+                <div className="hint">{year === d.proposedYear ? 'Year is our best guess. Passes only store the day.' : 'Passes only store the day, so the year is up to you.'}</div>
+              ) : (
+                <label className="link date-change">Change date
+                  <input type="date" value={d.date} max={`${maxYear}-12-31`} onChange={e => e.target.value && update({ date: e.target.value })} />
+                </label>
+              )}
             </div>
-            <div className="hint">Boarding passes only store the day, not the year, so please check this one.</div>
-          </div>
-        )}
-
-        <div className="section">
-          <div className="eyebrow">Name on this stub</div>
-          <input className="input" maxLength={MAX_NAME} value={d.travelerName ?? ''}
-            placeholder={travelerName ? `${travelerName} (your usual name)` : 'Add a name, e.g. Juan + Maria'}
-            style={{ fontFamily: 'var(--f-code)', fontWeight: 900, fontSize: 22, textTransform: 'uppercase', padding: '8px 14px' }}
-            onChange={e => update({ travelerName: e.target.value })} />
-          <div className="hint">{travelerName ? 'Leave empty to use your usual name. Flew with someone? Add them here.' : 'Optional. Set a default name in Stats → Your name.'}</div>
-        </div>
-
-        <div className="section">
-          <div className="eyebrow">Mood</div>
-          <div className="moods">
-            {MOODS.map(m => <button key={m} className={`mood-btn ${d.mood === m ? 'on' : ''}`} onClick={() => update({ mood: d.mood === m ? '' : m })}>{m}</button>)}
+            <div className="stepper" role="group" aria-label="Year">
+              <button onClick={() => setYear(year - 1)} disabled={year <= minYear} aria-label="Previous year">−</button>
+              <motion.span key={year} initial={{ y: -8, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>{year}</motion.span>
+              <button onClick={() => setYear(year + 1)} disabled={year >= maxYear} aria-label="Next year">+</button>
+            </div>
           </div>
         </div>
 
         <div className="section">
-          <div className="eyebrow">One line about it</div>
-          <input className="input" maxLength={70} value={d.note} placeholder="Window seat, sunrise over the islands…"
-            style={{ fontFamily: 'var(--f-hand)', fontSize: 22, padding: '8px 14px' }}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <div className="eyebrow">Stickers · optional</div>
+            <span className="hint">{d.stickers.length}/{MAX_STICKERS}</span>
+          </div>
+          <div className="hint" style={{ marginTop: -4 }}>Picked for {cityName(d.to)}. Tap to add; tap one on the stub to remove it.</div>
+          <div className="sticker-row">
+            {theme.stickers.map(id => (
+              <motion.button key={id} className={`sticker-opt ${has(id) ? 'on' : ''}`} onClick={() => toggleSticker(id)}
+                disabled={!has(id) && full} style={!has(id) && full ? { opacity: .4 } : undefined} whileTap={{ scale: .92 }}
+                aria-pressed={has(id)} aria-label={STICKERS[id].label}>
+                <Sticker id={id} size={74} />
+                {has(id) && <span className="tick">✓</span>}
+              </motion.button>
+            ))}
+            <button className="sticker-opt more" onClick={() => setBrowse(true)}>All<br />stickers</button>
+          </div>
+        </div>
+
+        <div className="section">
+          <div className="eyebrow">A line about it</div>
+          <input className="input" maxLength={70} value={d.note} placeholder="Sunrise over the islands"
+            style={{ fontSize: 17, padding: '12px 15px' }}
             onChange={e => update({ note: e.target.value })} />
         </div>
 
         <div className="section">
-          <div className="eyebrow">Favorite photo (goes on the back)</div>
+          <div className="eyebrow">Photo · on the back</div>
           <div className="photo-pick">
             {photoUrl ? <img className="photo-thumb" src={photoUrl} alt="" /> : <div className="photo-thumb" />}
             <input ref={photoInput} type="file" accept="image/*" hidden onChange={async e => {
               const f = e.target.files?.[0]; if (!f) return;
               update({ photo: await compressPhoto(f) });
             }} />
-            <button className="btn small secondary" onClick={() => photoInput.current?.click()}>{d.photo ? 'Change photo' : 'Add photo'}</button>
+            <button className="btn small secondary" onClick={() => photoInput.current?.click()}>{d.photo ? 'Change' : 'Add photo'}</button>
             {d.photo && <button className="link" onClick={() => update({ photo: undefined })}>Remove</button>}
           </div>
         </div>
 
-        {d.stickers.length < 3 && <button className="btn small secondary" style={{ justifySelf: 'start' }} onClick={() => setPick(-1)}>+ Add a sticker</button>}
+        <div className="section">
+          <div className="eyebrow">Name on this stub</div>
+          <input className="input code" maxLength={MAX_NAME} value={d.travelerName ?? ''}
+            placeholder={travelerName ? `${travelerName} (your usual)` : 'Add a name'}
+            onChange={e => update({ travelerName: e.target.value })} />
+          <div className="hint">{travelerName ? 'Leave empty to use your usual name. Flew with someone? Add them here.' : 'Optional. You can set a default in Stats.'}</div>
+        </div>
 
-        <button className="btn block" onClick={save} disabled={busy}>
-          {editing ? 'Save changes' : i + 1 < drafts.length ? 'Save & next flight' : 'Add to my collection'}
+        <button className="btn block" onClick={save} disabled={busy} style={{ marginTop: 4 }}>
+          {editing ? 'Save changes' : i + 1 < drafts.length ? 'Save and next flight' : 'Add to collection'}
         </button>
       </div>
 
-      <Sheet open={pick !== null} onClose={() => setPick(null)}>
-        <StickerPicker current={pick !== null && pick >= 0 ? d.stickers[pick]?.id : undefined} unlockedRare={unlockedRare} onPick={setSticker}
-          onRemove={pick !== null && pick >= 0 && d.stickers.length > 1 ? () => { update({ stickers: d.stickers.filter((_, k) => k !== pick) }); setPick(null); } : undefined} />
+      <Sheet open={browse} onClose={() => setBrowse(false)}>
+        <StickerPicker start={theme.id} selected={d.stickers.map(s => s.id)} full={full} unlockedRare={unlockedRare} onToggle={toggleSticker} onDone={() => setBrowse(false)} />
       </Sheet>
     </div>
   );
 }
 
-function StickerPicker({ current, unlockedRare, onPick, onRemove }: { current?: string; unlockedRare: string[]; onPick: (id: string) => void; onRemove?: () => void }) {
-  const tabs = [...Object.values(THEMES).map(t => ({ id: t.id as string, label: t.label, list: t.stickers })), { id: 'rare', label: '✦ Rare', list: Object.keys(STICKERS).filter(k => k.startsWith('rare-')) }];
-  const start = current ? (STICKERS[current]?.theme ?? 'tropical') : 'tropical';
+function StickerPicker({ start, selected, full, unlockedRare, onToggle, onDone }: {
+  start: string; selected: string[]; full: boolean; unlockedRare: string[]; onToggle: (id: string) => void; onDone: () => void;
+}) {
+  const tabs = [...Object.values(THEMES).map(t => ({ id: t.id as string, label: t.label, list: t.stickers })), { id: 'rare', label: 'Rare', list: Object.keys(STICKERS).filter(k => k.startsWith('rare-')) }];
   const [tab, setTab] = useState(start);
   const active = tabs.find(t => t.id === tab) ?? tabs[0];
   return (
-    <div style={{ display: 'grid', gap: 12 }}>
+    <div style={{ display: 'grid', gap: 14 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h2 className="h2">{current ? 'Swap sticker' : 'Add a sticker'}</h2>
-        {onRemove && <button className="btn small secondary" onClick={onRemove}>Remove</button>}
+        <h2 className="h2">Stickers</h2>
+        <button className="btn small" onClick={onDone}>Done</button>
       </div>
       <div className="picker-tabs">
         {tabs.map(t => <button key={t.id} className={`chip ${t.id === tab ? 'on' : ''}`} onClick={() => setTab(t.id)}>{t.label}</button>)}
@@ -160,15 +183,17 @@ function StickerPicker({ current, unlockedRare, onPick, onRemove }: { current?: 
       <div className="picker-grid">
         {active.list.map(id => {
           const locked = active.id === 'rare' && !unlockedRare.includes(id);
+          const on = selected.includes(id);
+          const disabled = locked || (!on && full);
           return (
-            <button key={id} className={id === current ? 'on' : ''} disabled={locked} onClick={() => onPick(id)}
-              style={locked ? { filter: 'grayscale(1) brightness(.6)', opacity: .45 } : undefined} aria-label={STICKERS[id].label}>
+            <button key={id} className={on ? 'on' : ''} disabled={disabled} onClick={() => onToggle(id)} aria-pressed={on}
+              style={disabled ? { opacity: locked ? .3 : .45, filter: locked ? 'grayscale(1)' : undefined } : undefined} aria-label={STICKERS[id].label}>
               <Sticker id={id} size={84} />
             </button>
           );
         })}
       </div>
-      {active.id === 'rare' && <div className="picker-locked">Rare stickers unlock with badges: first international flight, 10,000 km, and once around the Earth.</div>}
+      <div className="hint">{active.id === 'rare' ? 'Rare stickers unlock with badges: first international flight, 10,000 km, and once around the Earth.' : full ? `Up to ${MAX_STICKERS} per stub. Tap one you've added to remove it.` : `Up to ${MAX_STICKERS} per stub.`}</div>
     </div>
   );
 }

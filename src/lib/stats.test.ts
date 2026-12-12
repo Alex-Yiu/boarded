@@ -5,7 +5,7 @@ import type { Stub } from './types';
 
 const stub = (from: string, to: string, date: string, seat = '12A', theme: 'tropical' | 'city' = 'tropical'): Stub => ({
   id: `${from}${to}${date}`, from, to, date, flightNo: 'PR 1', seat, cabinClass: 'Economy',
-  stickers: [{ id: `${theme}-x`, theme, tilt: 0 }], note: '', mood: '', source: 'manual', createdAt: 0,
+  stickers: [{ id: `${theme}-x`, theme, tilt: 0 }], note: '', source: 'manual', createdAt: 0,
 });
 
 describe('distance', () => {
@@ -34,7 +34,7 @@ describe('totals and wrap', () => {
     expect(w.newCountries).toEqual([]);
     expect(w.topRoute).toMatchObject({ count: 2 });
     expect(w.seat).toBe('window');
-    expect(w.vibe).toBe('tropical');
+    expect(w.vibe).toBe('city'); // destinations: MNL, BXU, ENI, NRT → tie, first seen wins
     expect(w.busiestMonth?.name).toBe('January');
     expect(w.quiet).toBe(false);
   });

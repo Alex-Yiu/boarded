@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
-import { forwardRef } from 'react';
-import { cityName } from '../lib/airports';
+import { forwardRef, useId } from 'react';
+import { cityName, getAirport } from '../lib/airports';
+import { FlagBand, flagFor } from './Flag';
 import { routeKm } from '../lib/geo';
 import { formatKm } from '../lib/stats';
 import { themeForAirport } from '../lib/stickers';
@@ -15,12 +16,30 @@ const SLOTS = [
   { left: 5.4, top: 6.4, size: 5.8 },
 ];
 
-export type StubData = Pick<Stub, 'from' | 'to' | 'date' | 'flightNo' | 'seat' | 'cabinClass' | 'stickers' | 'mood'>;
+export type StubData = Pick<Stub, 'from' | 'to' | 'date' | 'flightNo' | 'seat' | 'cabinClass' | 'stickers' | 'travelerName'>;
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 export function stubDate(iso: string) {
   const [y, m, d] = iso.split('-');
   return `${d} ${MONTHS[+m - 1]} ${y.slice(2)}`;
+}
+
+/** A gate stamp: "BOARDED" and the month around the ring, a plane in the middle. */
+function Stamp({ date, serial }: { date: string; serial?: number }) {
+  const id = `ring${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  const [y, m] = date.split('-');
+  const label = `BOARDED · ${MONTHS[+m - 1]} ${y.slice(2)} · ${serial !== undefined ? `NO.${String(serial).padStart(3, '0')}` : 'BOARDED'} · `;
+  return (
+    <svg className="stub-stamp" viewBox="0 0 60 60" aria-hidden>
+      <defs><path id={id} d="M30,30 m-21,0 a21,21 0 1,1 42,0 a21,21 0 1,1 -42,0" /></defs>
+      <circle cx="30" cy="30" r="28" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="30" cy="30" r="15.5" fill="none" stroke="currentColor" strokeWidth="1" />
+      <text fontFamily="'Martian Mono', monospace" fontSize="5.6" fontWeight={600} letterSpacing=".6" fill="currentColor">
+        <textPath href={`#${id}`} textLength="128">{label}</textPath>
+      </text>
+      <path transform="translate(30 30) rotate(-45) scale(.42) translate(-18 -12)" d="M33 12c0-1.2-1.4-2-3-2h-5.5L19 2.5h-2.6l3 7.5h-5.2L12 7.2h-2l1.4 4.8L10 16.8h2l2.2-2.8h5.2l-3 7.5H19l5.5-7.5H30c1.6 0 3-.8 3-2Z" fill="currentColor" />
+    </svg>
+  );
 }
 
 function Bars({ seed }: { seed: string }) {
@@ -52,13 +71,19 @@ interface Props {
 
 export const StubFront = forwardRef<HTMLDivElement, Props>(function StubFront({ stub, serial, name, popStickers, onStickerTap, selectedSticker }, ref) {
   const theme = themeForAirport(stub.to);
+  const country = getAirport(stub.to)?.country;
+  const flag = flagFor(country);
+  const accent = flag?.accent ?? theme.accent;
   const year = stub.date.slice(0, 4);
   const km = routeKm(stub.from, stub.to);
   return (
     <div className="stub-wrap" ref={ref}>
-      <div className="stub" style={{ '--accent': theme.accent, '--accent2': theme.accent2 } as React.CSSProperties}>
+      <div className="stub" style={{ '--accent': accent, '--accent2': theme.accent2 } as React.CSSProperties} data-flag={flag ? '' : undefined}>
         <div className="stub-main">
-          <div className="stub-head"><span className="logo">boarded</span><span>· TICKET STUB</span></div>
+          <div className="stub-head">
+            {flag && <FlagBand country={country!} />}
+            <span className="logo">Boarded</span><span className="kind">{stub.from}–{stub.to}</span>
+          </div>
           <div className="stub-body">
             <div className="stub-route">
               <span className="stub-code">{stub.from}</span>
@@ -77,9 +102,8 @@ export const StubFront = forwardRef<HTMLDivElement, Props>(function StubFront({ 
           </div>
         </div>
         <div className="stub-tear">
-          <div className="head" />
-          {serial !== undefined && <div className="stub-num">№{String(serial).padStart(3, '0')}</div>}
-          <div className="stub-mood">{stub.mood || '✈️'}</div>
+          <div className="head">{flag && <FlagBand country={country!} offsetEm={27.6} />}</div>
+          <Stamp date={stub.date} serial={serial} />
           <div className="stub-year">{year}</div>
           <Bars seed={`${stub.from}${stub.to}${stub.date}`} />
         </div>
@@ -99,28 +123,22 @@ function StickerLayer({ stickers, pop, onTap, selected }: { stickers: PlacedStic
       {stickers.slice(0, 3).map((s, i) => {
         const slot = SLOTS[i];
         const style = { left: `${slot.left}em`, top: `${slot.top}em`, width: `${slot.size}em`, height: `${slot.size}em`, zIndex: i === 0 ? 2 : 1 };
-        const inner = <Sticker id={s.id} size={100} />;
-        const common = {
-          className: 'slot', style,
-          onClick: onTap ? (e: React.MouseEvent) => { e.stopPropagation(); onTap(i); } : undefined,
-          'aria-label': onTap ? 'Swap or remove sticker' : undefined,
-        };
-        const outline = selected === i ? { filter: 'drop-shadow(0 0 0.25em #ff4433) drop-shadow(0 0 0.25em #ff4433)' } : {};
-        return pop ? (
-          <motion.button key={`${s.id}-${i}`} type="button" {...common} disabled={!onTap}
-            initial={{ scale: 0, rotate: s.tilt - 40, opacity: 0 }}
-            animate={{ scale: 1, rotate: s.tilt, opacity: 1 }}
-            transition={{ type: 'spring', stiffness: 420, damping: 14, delay: 0.9 + i * 0.22 }}
-            whileTap={onTap ? { scale: 0.9 } : undefined}>
-            <span style={{ display: 'block', width: '100%', height: '100%', ...outline }}>{inner}</span>
-          </motion.button>
-        ) : onTap ? (
-          <button key={`${s.id}-${i}`} type="button" {...common} style={{ ...style, transform: `rotate(${s.tilt}deg)`, cursor: 'pointer' }}>
-            <span style={{ display: 'block', width: '100%', height: '100%', ...outline }}>{inner}</span>
-          </button>
-        ) : (
-          <div key={`${s.id}-${i}`} className="slot" style={{ ...style, transform: `rotate(${s.tilt}deg)` }}>{inner}</div>
-        );
+        const outline = selected === i ? { filter: 'drop-shadow(0 0 0.2em #e5432f)' } : {};
+        const inner = <span style={{ display: 'block', width: '100%', height: '100%', ...outline }}><Sticker id={s.id} size={100} /></span>;
+        if (pop || onTap) {
+          return (
+            <motion.button key={s.id} type="button" className="slot" style={style} disabled={!onTap}
+              onClick={onTap ? (e: React.MouseEvent) => { e.stopPropagation(); onTap(i); } : undefined}
+              aria-label={onTap ? 'Remove sticker' : undefined}
+              initial={{ scale: 0, rotate: s.tilt - 30, opacity: 0 }}
+              animate={{ scale: 1, rotate: s.tilt, opacity: 1, left: style.left, top: style.top, width: style.width, height: style.height }}
+              transition={{ type: 'spring', stiffness: 420, damping: 18, delay: pop ? 0.9 + i * 0.2 : 0 }}
+              whileTap={onTap ? { scale: 0.9 } : undefined}>
+              {inner}
+            </motion.button>
+          );
+        }
+        return <div key={s.id} className="slot" style={{ ...style, transform: `rotate(${s.tilt}deg)` }}>{inner}</div>;
       })}
     </div>
   );
@@ -133,12 +151,10 @@ export function StubBack({ stub }: { stub: StubData & Partial<Pick<Stub, 'photo'
     <div className="stub-wrap">
       <div className="stub-back">
         <div className="photo">
-          <div className="tape" />
-          {url ? <img src={url} alt="" /> : <div className="ph">no photo yet</div>}
+          {url ? <img src={url} alt="" /> : <div className="ph">No photo yet</div>}
         </div>
         <div className="right">
-          <div className="mood">{stub.mood || '✈️'}</div>
-          <div className="note">{stub.note || <span style={{ opacity: .5 }}>a few words about this trip…</span>}</div>
+          <div className="note">{stub.note || <span style={{ opacity: .45 }}>A few words about this trip…</span>}</div>
           <div className="meta">{stub.from} → {stub.to}<br />{km ? `about ${formatKm(km)} km` : ''}</div>
         </div>
       </div>

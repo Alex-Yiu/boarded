@@ -16,13 +16,14 @@ import { NewStub } from './screens/NewStub';
 import { Scan } from './screens/Scan';
 import { Stats } from './screens/Stats';
 import { Welcome } from './screens/Welcome';
+import { Privacy } from './screens/Privacy';
 import { Wrap } from './screens/Wrap';
 import { saveTravelerName, useTraveler } from './lib/name';
 
 type Route =
   | { name: 'welcome' } | { name: 'collection' } | { name: 'scan' }
   | { name: 'new'; drafts: Draft[]; editing?: boolean }
-  | { name: 'detail'; id: string } | { name: 'stats' };
+  | { name: 'detail'; id: string } | { name: 'stats' } | { name: 'privacy' };
 
 const BACKUP_EVERY_MS = 21 * 86400000;
 
@@ -36,6 +37,7 @@ export default function App() {
   const [year, setYear] = useState(new Date().getFullYear());
   const [statsYear, setStatsYear] = useState<number | 'all'>(new Date().getFullYear());
   const [wrapYear, setWrapYear] = useState<number | null>(null);
+  const [welcomePrivacy, setWelcomePrivacy] = useState(false);
   const [toast, setToast] = useState<{ id: number; text: React.ReactNode; icon?: React.ReactNode } | null>(null);
   const toastTimer = useRef<number>(undefined);
 
@@ -59,7 +61,7 @@ export default function App() {
     db.badges.bulkPut(fresh.map(b => ({ id: b.id, unlockedAt: Date.now() })));
     const b = fresh[fresh.length - 1];
     notify(<span>Badge unlocked: <b>{b.title}</b>{b.sticker ? ' + rare sticker!' : ''}</span>,
-      b.sticker ? <Sticker id={b.sticker} size={44} /> : <span style={{ fontSize: 26 }}>🏅</span>, 4200);
+      b.sticker ? <Sticker id={b.sticker} size={44} /> : undefined, 4200);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stubs, badges.length]);
 
@@ -76,7 +78,8 @@ export default function App() {
   const startSample = (name = '') => { if (name.trim()) saveTravelerName(name); setMeta('onboarded', true); reset({ name: 'new', drafts: draftsFromPass(parseBcbp(randomSampleBcbp()), 'sample') }); };
 
   if (!onboarded && !stubs.length) {
-    return <div className="app"><Welcome onScan={name => { if (name.trim()) saveTravelerName(name); setMeta('onboarded', true); reset({ name: 'scan' }); }} onSample={startSample} /></div>;
+    if (welcomePrivacy) return <div className="app"><Privacy onBack={() => { setWelcomePrivacy(false); window.scrollTo({ top: 0 }); }} /></div>;
+    return <div className="app"><Welcome onPrivacy={() => { setWelcomePrivacy(true); window.scrollTo({ top: 0 }); }} onScan={name => { if (name.trim()) saveTravelerName(name); setMeta('onboarded', true); reset({ name: 'scan' }); }} onSample={startSample} /></div>;
   }
 
   const backupDue = stubs.length >= 3 && Date.now() - (lastBackup ?? 0) > BACKUP_EVERY_MS;
@@ -85,7 +88,7 @@ export default function App() {
   return (
     <div className="app">
       <AnimatePresence mode="wait">
-        <motion.div key={stack.length + route.name} initial={{ opacity: 0, x: 18 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -18 }} transition={{ duration: 0.18 }}>
+        <motion.div key={stack.length + route.name} initial={{ opacity: 0, x: 36, filter: 'blur(4px)' }} animate={{ opacity: 1, x: 0, filter: 'blur(0px)' }} exit={{ opacity: 0, x: -24, filter: 'blur(4px)' }} transition={{ type: 'spring', stiffness: 320, damping: 32, mass: .8 }}>
           {route.name === 'collection' && (
             <Collection stubs={stubs} serials={serials} travelerName={travelerName} year={year} setYear={setYear}
               onOpen={id => push({ name: 'detail', id })} onStats={() => push({ name: 'stats' })}
@@ -101,7 +104,7 @@ export default function App() {
                 const y = +(route.drafts[route.drafts.length - 1].date.slice(0, 4));
                 setYear(first ? +first.date.slice(0, 4) : y);
                 reset({ name: 'collection' });
-                notify(ids.length > 1 ? `${ids.length} stubs added` : 'Stub added to your collection', <span style={{ fontSize: 24 }}>🎟️</span>);
+                notify(ids.length > 1 ? `${ids.length} stubs added` : 'Added to your collection');
               }} />
           )}
           {route.name === 'detail' && current && (
@@ -109,8 +112,9 @@ export default function App() {
               onEdit={() => push({ name: 'new', drafts: [{ ...current }], editing: true })} />
           )}
           {route.name === 'detail' && !current && <div className="empty"><p>That stub is gone.</p><button className="btn" onClick={back}>Back</button></div>}
+          {route.name === 'privacy' && <Privacy onBack={back} />}
           {route.name === 'stats' && (
-            <Stats stubs={stubs} badges={badges} travelerName={travelerName} showNameOnShares={showOnShares} year={statsYear} setYear={setStatsYear} onBack={back} onWrap={y => setWrapYear(y)} notify={notify} />
+            <Stats onPrivacy={() => push({ name: 'privacy' })} stubs={stubs} badges={badges} travelerName={travelerName} showNameOnShares={showOnShares} year={statsYear} setYear={setStatsYear} onBack={back} onWrap={y => setWrapYear(y)} notify={notify} />
           )}
         </motion.div>
       </AnimatePresence>
