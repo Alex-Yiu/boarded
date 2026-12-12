@@ -60,7 +60,7 @@ export function NewStub({ drafts, editing, unlockedRare, travelerName, onDone, o
   const save = async () => {
     setBusy(true);
     const { julian: _j, proposedYear: _p, ...rest } = d;
-    const stub: Stub = { ...rest, travelerName: cleanName(rest.travelerName ?? '') || undefined, id: d.id ?? newId(), createdAt: d.createdAt ?? Date.now() };
+    const stub: Stub = { ...rest, travelerName: cleanName(rest.travelerName ?? '').toUpperCase() || undefined, id: d.id ?? newId(), createdAt: d.createdAt ?? Date.now() };
     await db.stubs.put(stub);
     const ids = [...saved, stub.id];
     setBusy(false);
@@ -148,9 +148,9 @@ export function NewStub({ drafts, editing, unlockedRare, travelerName, onDone, o
         <div className="section">
           <div className="eyebrow">Name on this stub</div>
           <input className="input code" maxLength={MAX_NAME} value={d.travelerName ?? ''}
-            placeholder={travelerName ? `${travelerName} (your usual)` : 'Add a name'}
+            placeholder={travelerName || 'LAST / FIRST'}
             onChange={e => update({ travelerName: e.target.value })} />
-          <div className="hint">{travelerName ? 'Leave empty to use your usual name. Flew with someone? Add them here.' : 'Optional. You can set a default in Stats.'}</div>
+          <div className="hint">{travelerName ? 'Leave empty to use your usual name. Flew with someone? e.g. OTAZA / ALEXANDER +1.' : 'Optional, airline style: LAST / FIRST. Set a default in Stats.'}</div>
         </div>
 
         <button className="btn block" onClick={save} disabled={busy} style={{ marginTop: 4 }}>

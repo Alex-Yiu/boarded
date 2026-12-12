@@ -5,14 +5,19 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
 
 // `npm run build` → installable PWA for Vercel.
 // `npm run build:single` → one self-contained HTML file (for quick previews).
+// Link previews need absolute URLs. On Vercel the production domain is known at build time
+// (VERCEL_PROJECT_PRODUCTION_URL); set SITE_URL yourself if you use a custom domain.
+const siteUrl = (process.env.SITE_URL ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : '')).replace(/\/$/, '');
+
 export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
+    { name: 'site-url', transformIndexHtml: (html: string) => html.replaceAll('__SITE_URL__', siteUrl) },
     mode === 'single'
       ? viteSingleFile()
       : VitePWA({
           registerType: 'autoUpdate',
-          includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+          includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'og.jpg'],
           workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2,wasm}'], maximumFileSizeToCacheInBytes: 5 * 1024 * 1024 },
           manifest: {
             name: 'Boarded',

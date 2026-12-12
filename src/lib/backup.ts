@@ -6,7 +6,7 @@ interface BackupFile {
   app: 'boarded'; version: string; exportedAt: string;
   stubs: (Omit<Stub, 'photo'> & { photo?: string })[];
   badges: { id: string; unlockedAt: number }[];
-  settings?: { travelerName?: string; showNameOnShares?: boolean };
+  settings?: { travelerName?: string; travelerFirst?: string; travelerLast?: string; showNameOnShares?: boolean };
 }
 
 export async function exportBackup(): Promise<Blob> {
@@ -15,7 +15,7 @@ export async function exportBackup(): Promise<Blob> {
     app: 'boarded', version: APP_VERSION, exportedAt: new Date().toISOString(),
     stubs: await Promise.all(stubs.map(async s => ({ ...s, photo: s.photo ? await blobToDataURL(s.photo) : undefined }))),
     badges: await db.badges.toArray(),
-    settings: { travelerName: await getMeta<string>('travelerName'), showNameOnShares: await getMeta<boolean>('showNameOnShares') },
+    settings: { travelerFirst: await getMeta<string>('travelerFirst'), travelerLast: await getMeta<string>('travelerLast'), showNameOnShares: await getMeta<boolean>('showNameOnShares') },
   };
   await setMeta('lastBackupAt', Date.now());
   return new Blob([JSON.stringify(out)], { type: 'application/json' });
@@ -31,7 +31,12 @@ export async function importBackup(file: Blob): Promise<number> {
     await db.stubs.bulkPut(stubs);
     await db.badges.bulkPut(data.badges ?? []);
   });
-  if (data.settings?.travelerName && !(await getMeta<string>('travelerName'))) await setMeta('travelerName', data.settings.travelerName);
+  const st = data.settings;
+  if (st && !(await getMeta<string>('travelerFirst')) && !(await getMeta<string>('travelerLast'))) {
+    if (st.travelerFirst) await setMeta('travelerFirst', st.travelerFirst);
+    else if (st.travelerName) await setMeta('travelerFirst', st.travelerName);
+    if (st.travelerLast) await setMeta('travelerLast', st.travelerLast);
+  }
   if (data.settings?.showNameOnShares !== undefined) await setMeta('showNameOnShares', data.settings.showNameOnShares);
   await setMeta('lastBackupAt', Date.now());
   return stubs.length;

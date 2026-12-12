@@ -1,5 +1,6 @@
 import { animate, AnimatePresence, motion, useMotionValue, useTransform } from 'framer-motion';
 import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import type { ReactNode } from 'react';
 
 export function TopBar({ title, onBack, right }: { title?: ReactNode; onBack?: () => void; right?: ReactNode }) {
@@ -20,8 +21,21 @@ export function Count({ to }: { to: number }) {
   return <motion.span>{text}</motion.span>;
 }
 
+/**
+ * Bottom sheet. Rendered into <body> through a portal: inside the animated page
+ * wrapper (which uses transform/filter), position: fixed would pin to the page
+ * instead of the screen and the sheet would sit far below the visible area.
+ */
 export function Sheet({ open, onClose, children }: { open: boolean; onClose: () => void; children: ReactNode }) {
-  return (
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden'; // the page behind shouldn't scroll
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', esc);
+    return () => { document.body.style.overflow = prev; window.removeEventListener('keydown', esc); };
+  }, [open, onClose]);
+  return createPortal(
     <AnimatePresence>
       {open && (
         <>
@@ -33,7 +47,8 @@ export function Sheet({ open, onClose, children }: { open: boolean; onClose: () 
           </motion.div>
         </>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }
 

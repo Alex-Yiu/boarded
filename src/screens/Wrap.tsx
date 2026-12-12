@@ -209,10 +209,10 @@ function CollageImg({ blob, i }: { blob: Blob; i: number }) {
 }
 
 /* ---------- slides ---------- */
-function useSlides(w: WrapData, share: ReactNode, name: string): SlideDef[] {
+function useSlides(w: WrapData, share: ReactNode, name: string, friendly: string): SlideDef[] {
   return useMemo(() => {
     const s: SlideDef[] = [];
-    const whose = name ? possessive(name) : 'Your';
+    const whose = friendly ? possessive(friendly) : 'Your';
 
     if (w.quiet) {
       const star = w.stubs[0];
@@ -232,7 +232,7 @@ function useSlides(w: WrapData, share: ReactNode, name: string): SlideDef[] {
         key: 'intro', fg: CREAM, hi: GOLD, back: { base: INK, motif: 'graticule', mo: .1 }, body: (
           <>
             <motion.div className="kicker" {...fade()}>Boarded · Travel Wrap</motion.div>
-            <motion.div className="say" style={{ fontSize: name ? 40 : 46, marginTop: 14 }} {...rise(.1)}>{whose} {w.year}<br /><em>in the air</em></motion.div>
+            <motion.div className="say" style={{ fontSize: friendly ? 40 : 46, marginTop: 14 }} {...rise(.1)}>{whose} {w.year}<br /><em>in the air</em></motion.div>
             <motion.div {...fade(.3)} style={{ margin: '22px 0 0' }}><RouteMap stubs={w.stubs} /></motion.div>
             <div style={{ position: 'relative', flex: 1, marginTop: 14 }}>
               {w.stubs.slice(-3).map((st, i, arr) => (
@@ -369,7 +369,7 @@ function useSlides(w: WrapData, share: ReactNode, name: string): SlideDef[] {
     });
     s.push({ key: 'share', fg: CREAM, hi: GOLD, noAuto: true, back: { base: '#1c1d22', motif: 'graticule', mo: .08 }, body: share });
     return s;
-  }, [w, share, name]);
+  }, [w, share, name, friendly]);
 }
 
 /* ---------- share card (exported at 1080 × 1920). Highlights only; name only if the user allowed it. ---------- */
@@ -456,7 +456,7 @@ function ShareCard({ w, innerRef, name }: { w: WrapData; innerRef: React.Ref<HTM
   );
 }
 
-export function Wrap({ stubs, year, onClose, notify, travelerName = '', showNameOnShares = false }: { stubs: Stub[]; year: number; onClose: () => void; notify: (t: string) => void; travelerName?: string; showNameOnShares?: boolean }) {
+export function Wrap({ stubs, year, onClose, notify, travelerName = '', friendlyName = '', showNameOnShares = false }: { stubs: Stub[]; year: number; onClose: () => void; notify: (t: string) => void; travelerName?: string; friendlyName?: string; showNameOnShares?: boolean }) {
   const w = useMemo(() => buildWrap(stubs, year), [stubs, year]);
   const cardRef = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
@@ -477,30 +477,46 @@ export function Wrap({ stubs, year, onClose, notify, travelerName = '', showName
       <motion.div className="kicker" {...fade()}>Ready to share</motion.div>
       <div style={{ flex: 1, display: 'grid', placeItems: 'center', minHeight: 0, margin: '14px 0 18px' }}>
         <motion.div initial={{ y: 40, rotate: -4, opacity: 0, scale: .92 }} animate={{ y: 0, rotate: 0, opacity: 1, scale: 1 }} transition={{ type: 'spring', stiffness: 120, damping: 16, delay: .1 }}>
-          <ScaledCard><ShareCard w={w} innerRef={cardRef} name={showNameOnShares ? travelerName : undefined} /></ScaledCard>
+          <ScaledCard><ShareCard w={w} innerRef={cardRef} name={showNameOnShares ? friendlyName : undefined} /></ScaledCard>
         </motion.div>
       </div>
       <div style={{ display: 'grid', gap: 10, position: 'relative', zIndex: 6 }}>
         <motion.button className="btn block light" onClick={doShare} disabled={busy} whileTap={{ scale: .96 }}><Icon name="share" size={18} /> {busy ? 'Preparing…' : 'Share to your story'}</motion.button>
         <p style={{ fontSize: 12, opacity: .55, textAlign: 'center', margin: 0 }}>
-          {showNameOnShares && travelerName ? 'Shows your name, routes and totals. No booking codes.' : 'Routes and totals only. No names or booking codes.'}
+          {showNameOnShares && friendlyName ? 'Shows your name, routes and totals. No booking codes.' : 'Routes and totals only. No names or booking codes.'}
         </p>
       </div>
     </>
   );
 
-  const slides = useSlides(w, share, travelerName);
+  // While a slide is being turned into an image, names are left off unless the user allowed them.
+  const [capturing, setCapturing] = useState(false);
+  const hideNames = capturing && !showNameOnShares;
+  const slides = useSlides(w, share, hideNames ? '' : travelerName, hideNames ? '' : friendlyName);
+  const [sharingSlide, setSharingSlide] = useState(false);
+  const shareSlide = async () => {
+    const node = document.querySelector<HTMLDivElement>(`[data-capture="${slide.key}"]`);
+    if (!node) return;
+    setSharingSlide(true); setCapturing(true);
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    try {
+      const blob = await nodeToPng(node, 1080 / node.clientWidth);
+      const r = await shareOrDownload(blob, `boarded-wrap-${year}-${slide.key}.png`, `My ${year} in the air ✈️ #boarded`);
+      if (r === 'downloaded') notify('Slide saved');
+    } catch { notify('Could not make the image'); }
+    setCapturing(false); setSharingSlide(false);
+  };
   const [i, setI] = useState(0);
   const [dir, setDir] = useState(1);
   const go = (d: number) => { setDir(d); setI(x => Math.min(Math.max(x + d, 0), slides.length - 1)); };
   const slide = slides[i];
 
   useEffect(() => {
-    if (slide.noAuto) return;
+    if (slide.noAuto || sharingSlide) return;
     const t = setTimeout(() => go(1), SLIDE_MS);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [i]);
+  }, [i, sharingSlide]);
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); if (e.key === 'Escape') onClose(); };
@@ -514,13 +530,16 @@ export function Wrap({ stubs, year, onClose, notify, travelerName = '', showName
         <AnimatePresence mode="popLayout" custom={dir}>
           <motion.div key={slide.key} className="slide" style={{ color: slide.fg, '--hi': slide.hi } as CSSProperties}
             initial={{ opacity: 0, scale: 1.06 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: .96 }} transition={{ duration: .5, ease: [0.2, 0.8, 0.2, 1] }}>
-            <Backdrop {...slide.back} fg={slide.fg} />
-            <div className="slide-body">{slide.body}</div>
+            <div data-capture={slide.key} className="slide-capture">
+              <Backdrop {...slide.back} fg={slide.fg} />
+              <div className="slide-body">{slide.body}</div>
+              {!slide.noAuto && <div className="slide-brand">Boarded<i>.</i> <span>Travel Wrap {year}</span></div>}
+            </div>
           </motion.div>
         </AnimatePresence>
         <div className="wrap-bars" style={{ color: slide.fg }}>
           {slides.map((s, k) => (
-            <i key={s.key}><motion.b key={`${s.key}-${i}`} initial={{ width: k < i ? '100%' : '0%' }} animate={{ width: k <= i ? '100%' : '0%' }}
+            <i key={s.key}><motion.b key={`${s.key}-${i}-${sharingSlide}`} initial={{ width: k < i ? '100%' : '0%' }} animate={{ width: k <= i ? '100%' : '0%' }}
               transition={{ duration: k === i && !s.noAuto ? SLIDE_MS / 1000 : 0, ease: 'linear' }} /></i>
           ))}
         </div>
@@ -529,6 +548,12 @@ export function Wrap({ stubs, year, onClose, notify, travelerName = '', showName
           <button className="wrap-tap" style={{ left: 0, width: '35%' }} onClick={() => go(-1)} aria-label="Previous" />
           <button className="wrap-tap" style={{ right: 0, width: '65%' }} onClick={() => go(1)} aria-label="Next" />
         </>}
+        {!slide.noAuto && (
+          <motion.button className="slide-share" onClick={shareSlide} disabled={sharingSlide} style={{ color: slide.fg }}
+            initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: .8 }} whileTap={{ scale: .92 }} aria-label="Share this slide">
+            <Icon name="share" size={16} /> {sharingSlide ? 'Saving…' : 'Share'}
+          </motion.button>
+        )}
         {slide.noAuto && i > 0 && <button className="wrap-tap" style={{ left: 0, width: 48, top: 80, bottom: 160 }} onClick={() => go(-1)} aria-label="Previous" />}
       </div>
     </div>

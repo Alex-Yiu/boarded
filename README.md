@@ -26,7 +26,7 @@ Camera scanning needs HTTPS (or localhost). On Vercel that's automatic.
 | 4 | Photo (on the back), one line of text, name on the stub | `NewStub.tsx` |
 | 5 | Collection: year tabs, stubs stacked by month, tap to flip | `Collection.tsx`, `Detail.tsx` |
 | 6 | Stats and badges, with rare stickers unlocked by badges | `Stats.tsx`, `src/lib/stats.ts` |
-| 7 | Travel Wrap: one year, tap-through slides, 1080×1920 share card; opens 1 December | `Wrap.tsx` |
+| 7 | Travel Wrap: one year, tap-through slides, every slide shareable as an image, plus a 1080×1920 summary card; opens 1 December | `Wrap.tsx` |
 | 8 | Manual entry with airport search | `Scan.tsx` |
 | 9 | One-file backup and restore, with a reminder every 3 weeks | `src/lib/backup.ts` |
 
@@ -51,6 +51,10 @@ Boarding passes store the day of the year (1–366) but not the year. `proposeYe
 - **Fonts:** Big Shoulders Display (airport codes, numbers, the wordmark), Archivo at full width and bold (headings and the Wrap), Instrument Sans (interface), Martian Mono (ticket labels). All are bundled through Fontsource, so they work offline.
 - **Flag headers:** each stub's header strip is drawn from the destination country's flag (`src/components/Flag.tsx`, 50 countries hand-drawn so far). Countries without a design yet use the theme color.
 - **Stickers:** 18 hand-built SVG characters: Tropical, City and Mountain sets, Classic for untagged airports, plus 3 rare stickers. They're opt-in. The new-stub screen suggests the set for the destination, and you add up to 3. The die-cut border, shadow and grain come from one SVG filter in `Sticker.tsx`, so a new sticker is just a drawing. Add it to `art.tsx` and list it in `src/lib/themes.ts`.
+
+## Link preview
+
+`public/og.jpg` (1200 × 630) is the card that shows when the link is shared. Its absolute URL is filled in at build time from Vercel's `VERCEL_PROJECT_PRODUCTION_URL`. On a custom domain, set a `SITE_URL` environment variable in Vercel (for example `https://boarded.app`) and redeploy.
 
 ## Airport data
 

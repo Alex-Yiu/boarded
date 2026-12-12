@@ -37,6 +37,7 @@ export function Scan({ onBack, onDrafts }: { onBack: () => void; onDrafts: (d: D
   const stopCamera = () => {
     streamRef.current?.getTracks().forEach(t => t.stop());
     streamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
   };
 
   const startCamera = async () => {
@@ -131,12 +132,12 @@ export function Scan({ onBack, onDrafts }: { onBack: () => void; onDrafts: (d: D
           <Icon name="upload" /> {busy ? 'Reading…' : 'Upload screenshot'}
         </button>
         <div style={{ display: 'flex', justifyContent: 'center', gap: 18 }}>
-          <button className="link" onClick={() => setManual(true)}>Enter manually</button>
+          <button className="link" onClick={() => { stopCamera(); setCam('idle'); setManual(true); }}>Enter manually</button>
           <button className="link" onClick={() => handleText(randomSampleBcbp(), 'sample')}>Try a sample pass</button>
         </div>
       </div>
 
-      <div className="tips muted">
+      <div className="tips muted panel">
         <b style={{ color: 'var(--ink)' }}>Tips for a clean read</b>
         <ul>
           <li>Paper pass: flat, good light, no glare on the barcode.</li>
@@ -145,7 +146,7 @@ export function Scan({ onBack, onDrafts }: { onBack: () => void; onDrafts: (d: D
         </ul>
       </div>
 
-      <Sheet open={manual} onClose={() => setManual(false)}>
+      <Sheet open={manual} onClose={() => { setManual(false); startCamera(); }}>
         <ManualEntry onDone={d => { stopCamera(); setManual(false); onDrafts([d]); }} />
       </Sheet>
     </div>

@@ -18,7 +18,7 @@ import { Stats } from './screens/Stats';
 import { Welcome } from './screens/Welcome';
 import { Privacy } from './screens/Privacy';
 import { Wrap } from './screens/Wrap';
-import { saveTravelerName, useTraveler } from './lib/name';
+import { saveTravelerParts, useTraveler } from './lib/name';
 
 type Route =
   | { name: 'welcome' } | { name: 'collection' } | { name: 'scan' }
@@ -31,7 +31,7 @@ export default function App() {
   const stubs = useLiveQuery(() => db.stubs.toArray(), []);
   const badges = useLiveQuery(() => db.badges.toArray(), []) ?? [];
   const onboarded = useLiveQuery(() => getMeta<boolean>('onboarded'), [], 'loading' as const);
-  const { name: travelerName, showOnShares } = useTraveler();
+  const { name: travelerName, friendly: friendlyName, showOnShares } = useTraveler();
   const lastBackup = useLiveQuery(() => getMeta<number>('lastBackupAt'), []);
   const [stack, setStack] = useState<Route[]>([{ name: 'collection' }]);
   const [year, setYear] = useState(new Date().getFullYear());
@@ -75,11 +75,11 @@ export default function App() {
 
   if (!stubs || onboarded === 'loading') return null;
 
-  const startSample = (name = '') => { if (name.trim()) saveTravelerName(name); setMeta('onboarded', true); reset({ name: 'new', drafts: draftsFromPass(parseBcbp(randomSampleBcbp()), 'sample') }); };
+  const startSample = (n = { first: '', last: '' }) => { if (n.first.trim() || n.last.trim()) saveTravelerParts(n.first, n.last); setMeta('onboarded', true); reset({ name: 'new', drafts: draftsFromPass(parseBcbp(randomSampleBcbp()), 'sample') }); };
 
   if (!onboarded && !stubs.length) {
     if (welcomePrivacy) return <div className="app"><Privacy onBack={() => { setWelcomePrivacy(false); window.scrollTo({ top: 0 }); }} /></div>;
-    return <div className="app"><Welcome onPrivacy={() => { setWelcomePrivacy(true); window.scrollTo({ top: 0 }); }} onScan={name => { if (name.trim()) saveTravelerName(name); setMeta('onboarded', true); reset({ name: 'scan' }); }} onSample={startSample} /></div>;
+    return <div className="app"><Welcome onPrivacy={() => { setWelcomePrivacy(true); window.scrollTo({ top: 0 }); }} onScan={n => { if (n.first.trim() || n.last.trim()) saveTravelerParts(n.first, n.last); setMeta('onboarded', true); reset({ name: 'scan' }); }} onSample={startSample} /></div>;
   }
 
   const backupDue = stubs.length >= 3 && Date.now() - (lastBackup ?? 0) > BACKUP_EVERY_MS;
@@ -130,7 +130,7 @@ export default function App() {
       <AnimatePresence>
         {wrapYear !== null && (
           <motion.div key="wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} style={{ position: 'fixed', inset: 0, zIndex: 80 }}>
-            <Wrap stubs={stubs} year={wrapYear} travelerName={travelerName} showNameOnShares={showOnShares} onClose={() => setWrapYear(null)} notify={notify} />
+            <Wrap stubs={stubs} year={wrapYear} travelerName={travelerName} friendlyName={friendlyName} showNameOnShares={showOnShares} onClose={() => setWrapYear(null)} notify={notify} />
           </motion.div>
         )}
       </AnimatePresence>

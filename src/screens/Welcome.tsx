@@ -1,18 +1,19 @@
 import { motion } from 'framer-motion';
 import { useState } from 'react';
 import { StubFront, type StubData } from '../components/StubCard';
-import { cleanName, MAX_NAME } from '../lib/name';
+import { MAX_PART, stubName } from '../lib/name';
 import { Tilt } from '../components/Tilt';
 
 const today = new Date();
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const HERO: StubData = {
-  from: 'MNL', to: 'ENI', date: iso(today), flightNo: 'PR 2524', seat: '2A', cabinClass: 'Economy',
+  from: 'CRK', to: 'ENI', date: iso(today), flightNo: 'T6 112', seat: '2A', cabinClass: 'Economy',
   stickers: [{ id: 'tropical-coconut', theme: 'tropical', tilt: -8 }, { id: 'tropical-wave', theme: 'tropical', tilt: 9 }],
 };
 
-export function Welcome({ onScan, onSample, onPrivacy }: { onScan: (name: string) => void; onSample: (name: string) => void; onPrivacy: () => void }) {
-  const [name, setName] = useState('');
+type Name = { first: string; last: string };
+export function Welcome({ onScan, onSample, onPrivacy }: { onScan: (n: Name) => void; onSample: (n: Name) => void; onPrivacy: () => void }) {
+  const [name, setName] = useState<Name>({ first: '', last: '' });
   return (
     <div className="welcome">
       <div className="wordmark" style={{ fontSize: 20 }}>Boarded<i>.</i></div>
@@ -27,15 +28,20 @@ export function Welcome({ onScan, onSample, onPrivacy }: { onScan: (name: string
       <div className="stage">
         <motion.div initial={{ y: 30, rotate: 0, opacity: 0 }} animate={{ y: 0, rotate: 2.5, opacity: 1 }} transition={{ delay: .3, type: 'spring', stiffness: 120, damping: 16 }}>
           <motion.div animate={{ y: [0, -6, 0] }} transition={{ repeat: Infinity, duration: 4.5, ease: 'easeInOut', delay: 1.6 }}>
-            <Tilt><StubFront stub={HERO} name={cleanName(name) || undefined} popStickers /></Tilt>
+            <Tilt><StubFront stub={HERO} name={stubName(name.first, name.last) || undefined} popStickers /></Tilt>
           </motion.div>
         </motion.div>
       </div>
 
       <div className="field">
-        <label htmlFor="welcome-name">Name on your stubs · optional</label>
-        <input id="welcome-name" className="input code" value={name} maxLength={MAX_NAME} placeholder="Your name or a nickname"
-          autoComplete="given-name" onChange={e => setName(e.target.value)} />
+        <label>Name on your stubs · optional</label>
+        <div className="grid2">
+          <input className="input code" aria-label="First name" value={name.first} maxLength={MAX_PART} placeholder="First name"
+            autoComplete="given-name" onChange={e => setName(n => ({ ...n, first: e.target.value }))} />
+          <input className="input code" aria-label="Last name" value={name.last} maxLength={MAX_PART} placeholder="Last name"
+            autoComplete="family-name" onChange={e => setName(n => ({ ...n, last: e.target.value }))} />
+        </div>
+        <div className="hint">Printed like an airline does it: LAST / FIRST.</div>
       </div>
 
       <div style={{ display: 'grid', gap: 6, marginTop: 22 }}>

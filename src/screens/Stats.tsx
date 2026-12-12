@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Count, TopBar } from '../components/ui';
-import { MAX_NAME, saveShowOnShares, saveTravelerName } from '../lib/name';
+import { MAX_PART, saveShowOnShares, saveTravelerParts, useTraveler } from '../lib/name';
 import { downloadBlob, exportBackup, importBackup } from '../lib/backup';
 import { EARTH_CIRCUMFERENCE_KM } from '../lib/geo';
 import { BADGES, totals, yearOf } from '../lib/stats';
@@ -9,7 +9,7 @@ import type { Badge, Stub } from '../lib/types';
 import { Sticker } from '../stickers/Sticker';
 import { wrapOpen } from './Collection';
 
-export function Stats({ stubs, badges, year, setYear, onBack, onWrap, notify, onPrivacy, travelerName, showNameOnShares }: {
+export function Stats({ stubs, badges, year, setYear, onBack, onWrap, notify, onPrivacy, showNameOnShares }: {
   travelerName: string; showNameOnShares: boolean;
   stubs: Stub[]; badges: Badge[]; year: number | 'all'; setYear: (y: number | 'all') => void;
   onBack: () => void; onWrap: (y: number) => void; notify: (t: string) => void; onPrivacy: () => void;
@@ -62,12 +62,7 @@ export function Stats({ stubs, badges, year, setYear, onBack, onWrap, notify, on
 
       <div className="section-title"><h2 className="h2">Your name</h2></div>
       <div className="card" style={{ display: 'grid', gap: 14 }}>
-        <div className="field">
-          <label htmlFor="settings-name">Printed on your stubs</label>
-          <input id="settings-name" className="input code" defaultValue={travelerName} key={travelerName} maxLength={MAX_NAME} placeholder="Your name or a nickname"
-            onBlur={e => { if (e.target.value.trim() !== travelerName) { saveTravelerName(e.target.value); notify(e.target.value.trim() ? 'Name saved' : 'Name removed'); } }} />
-          <div className="hint">You type this yourself. The name in the barcode is never read or kept.</div>
-        </div>
+        <NameFields notify={notify} />
         <label className="switch">
           <input type="checkbox" checked={showNameOnShares} onChange={e => saveShowOnShares(e.target.checked)} />
           <span><b>Show my name on shared images</b><br /><span className="hint">Off: shared stubs and your Wrap card stay anonymous.</span></span>
@@ -97,6 +92,26 @@ export function Stats({ stubs, badges, year, setYear, onBack, onWrap, notify, on
         <button className="link" onClick={onPrivacy}>Privacy</button>
         <p className="hint" style={{ margin: '4px 0 0' }}>Boarded v1 · No accounts, no server, no tracking.<br />Airport data: OurAirports (public domain).</p>
       </div>
+    </div>
+  );
+}
+
+function NameFields({ notify }: { notify: (t: string) => void }) {
+  const { first, last, name } = useTraveler();
+  const save = (f: string, l: string) => {
+    if (f.trim() === first && l.trim() === last) return;
+    saveTravelerParts(f, l); notify(f.trim() || l.trim() ? 'Name saved' : 'Name removed');
+  };
+  return (
+    <div className="field">
+      <label>Printed on your stubs</label>
+      <div className="grid2" key={`${first}|${last}`}>
+        <input className="input code" aria-label="First name" defaultValue={first} maxLength={MAX_PART} placeholder="First name"
+          onBlur={e => save(e.target.value, last)} />
+        <input className="input code" aria-label="Last name" defaultValue={last} maxLength={MAX_PART} placeholder="Last name"
+          onBlur={e => save(first, e.target.value)} />
+      </div>
+      <div className="hint">{name ? <>Prints as <b style={{ fontFamily: 'var(--f-display)', fontWeight: 800, letterSpacing: '.03em', color: 'var(--ink)' }}>{name}</b>, airline style. </> : null}You type this yourself. The name in the barcode is never read or kept.</div>
     </div>
   );
 }
