@@ -56,6 +56,15 @@ Boarding passes store the day of the year (1–366) but not the year. `proposeYe
 
 `public/og.jpg` (1200 × 630) is the card that shows when the link is shared. Its absolute URL is filled in at build time from Vercel's `VERCEL_PROJECT_PRODUCTION_URL`. On a custom domain, set a `SITE_URL` environment variable in Vercel (for example `https://boarded.app`) and redeploy.
 
+## Flight routes
+
+`src/data/routes.json` lists every current direct passenger route and the airlines flying it (about 58,000 routes). It's built from [Jonty/airline-route-data](https://github.com/Jonty/airline-route-data), which is refreshed weekly. The app uses it to:
+
+- suggest only real destinations in manual entry, warn about routes that aren't flown (for example Manila → El Nido), and point to the airports that do fly there
+- pick sample passes from real routes all over the world
+
+`.github/workflows/update-routes.yml` rebuilds the file every Monday and commits it when routes change, so Vercel redeploys with fresh data. To refresh by hand: `npm run data:routes`.
+
 ## Airport data
 
 `src/data/airports.json` is built from [OurAirports](https://github.com/davidmegginson/ourairports-data) (public domain). It's trimmed to the 4,008 airports with scheduled flights and an IATA code. Theme tags live in `scripts/build-airports.mjs`. Every Philippine airport is tagged, plus nearby Asia and major hubs. Snow and Historic are already tagged, and they show Classic stickers until their sets ship.

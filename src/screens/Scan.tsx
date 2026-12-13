@@ -7,6 +7,7 @@ import { draftsFromPass, type Draft } from '../lib/draft';
 import { randomSampleBcbp } from '../lib/sample';
 import { readImage, readImageFile, warmUpScanner } from '../lib/scan';
 import type { CabinClass } from '../lib/types';
+import { carriersFor, destinationsFrom, hasRoute, loadRoutes, originsTo, type RouteIndex } from '../lib/routes';
 
 type CamState = 'idle' | 'starting' | 'live' | 'denied' | 'unavailable';
 
@@ -133,7 +134,7 @@ export function Scan({ onBack, onDrafts }: { onBack: () => void; onDrafts: (d: D
         </button>
         <div style={{ display: 'flex', justifyContent: 'center', gap: 18 }}>
           <button className="link" onClick={() => { stopCamera(); setCam('idle'); setManual(true); }}>Enter manually</button>
-          <button className="link" onClick={() => handleText(randomSampleBcbp(), 'sample')}>Try a sample pass</button>
+          <button className="link" onClick={async () => handleText(await randomSampleBcbp(), 'sample')}>Try a sample pass</button>
         </div>
       </div>
 
@@ -153,23 +154,33 @@ export function Scan({ onBack, onDrafts }: { onBack: () => void; onDrafts: (d: D
   );
 }
 
-function AirportField({ label, value, onChange }: { label: string; value: Airport | null; onChange: (a: Airport | null) => void }) {
+type Option = { airport: Airport; note?: string; dim?: boolean };
+
+function AirportField({ label, value, onChange, options, placeholder = 'Code or city' }: {
+  label: string; value: Airport | null; onChange: (a: Airport | null) => void;
+  /** Custom suggestion list (e.g. only airports you can fly to from the chosen origin). */
+  options?: (q: string) => Option[];
+  placeholder?: string;
+}) {
   const [q, setQ] = useState(value?.code ?? '');
   const [open, setOpen] = useState(false);
-  const results = open ? searchAirports(q) : [];
+  useEffect(() => { if (value && value.code !== q.toUpperCase()) setQ(value.code); /* parent picked one */ // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+  const results: Option[] = !open ? [] : options ? options(q) : searchAirports(q).map(airport => ({ airport }));
   return (
     <div className="field" style={{ position: 'relative' }}>
       <label>{label}</label>
-      <input className="input" value={q} placeholder="Code or city" autoCapitalize="characters"
+      <input className="input" value={q} placeholder={placeholder} autoCapitalize="characters"
         style={{ fontFamily: 'var(--f-display)', fontWeight: 800, fontSize: 22, padding: '9px 13px', textTransform: 'uppercase' }}
         onChange={e => { setQ(e.target.value); setOpen(true); const a = getAirport(e.target.value); onChange(a && e.target.value.length === 3 ? a : null); }}
         onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)} />
       {value && !open && <div className="hint">{value.city}, {value.countryName}</div>}
       {results.length > 0 && (
-        <div className="suggest" style={{ position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 3 }}>
-          {results.map(a => (
-            <button key={a.code} type="button" onMouseDown={e => e.preventDefault()} onClick={() => { setQ(a.code); onChange(a); setOpen(false); }}>
-              <span className="c">{a.code}</span><span><b>{a.city}</b> <span className="n">{a.name}</span></span>
+        <div className="suggest" style={{ position: 'absolute', top: '100%', zIndex: 3, width: 'min(300px, 86vw)', ...(label === 'To' ? { right: 0 } : { left: 0 }) }}>
+          {results.map(({ airport: a, note, dim }) => (
+            <button key={a.code} type="button" onMouseDown={e => e.preventDefault()} onClick={() => { setQ(a.code); onChange(a); setOpen(false); }} style={dim ? { opacity: .45 } : undefined}>
+              <span className="c">{a.code}</span>
+              <span style={{ minWidth: 0 }}><b>{a.city}</b> <span className="n">{note ?? a.name}</span></span>
             </button>
           ))}
         </div>
@@ -179,13 +190,38 @@ function AirportField({ label, value, onChange }: { label: string; value: Airpor
 }
 
 function ManualEntry({ onDone }: { onDone: (d: Draft) => void }) {
+  const [routes, setRoutes] = useState<RouteIndex | null>(null);
+  useEffect(() => { loadRoutes().then(setRoutes).catch(() => setRoutes(null)); }, []);
   const [from, setFrom] = useState<Airport | null>(null);
   const [to, setTo] = useState<Airport | null>(null);
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [flight, setFlight] = useState('');
   const [seat, setSeat] = useState('');
   const [cabin, setCabin] = useState<CabinClass>('Economy');
-  const ok = from && to && from.code !== to.code && /^\d{4}-\d{2}-\d{2}$/.test(date);
+  const [anyway, setAnyway] = useState(false);
+  const flightRef = useRef<HTMLInputElement>(null);
+
+  const both = from && to && from.code !== to.code;
+  const direct = !!(routes && both && hasRoute(routes, from!.code, to!.code));
+  const airlines = routes && both ? carriersFor(routes, from!.code, to!.code) : [];
+  const alternatives = routes && both && !direct ? originsTo(routes, to!.code, from!.code).slice(0, 6) : [];
+  const ok = both && /^\d{4}-\d{2}-\d{2}$/.test(date) && (direct || anyway || !routes);
+  useEffect(() => setAnyway(false), [from?.code, to?.code]);
+
+  // "To" suggestions: only places with a direct flight from the chosen origin.
+  const toOptions = (q: string): Option[] => {
+    if (!routes || !from) return searchAirports(q).map(airport => ({ airport }));
+    const s = q.trim().toLowerCase();
+    const dests = destinationsFrom(routes, from.code)
+      .map(d => ({ d, a: getAirport(d.code) }))
+      .filter((x): x is { d: typeof x.d; a: Airport } => !!x.a)
+      .filter(({ a }) => !s || a.code.toLowerCase().startsWith(s) || a.city.toLowerCase().includes(s) || a.name.toLowerCase().includes(s))
+      .slice(0, 7)
+      .map(({ d, a }) => ({ airport: a, note: d.carriers.map(c => routes.carriers[c] ?? c).slice(0, 2).join(', ') + (d.carriers.length > 2 ? ` +${d.carriers.length - 2}` : '') }));
+    if (dests.length || !s) return dests;
+    return searchAirports(q).map(airport => ({ airport, note: 'No direct flight from ' + from.code, dim: true }));
+  };
+
   return (
     <form onSubmit={e => {
       e.preventDefault();
@@ -195,11 +231,43 @@ function ManualEntry({ onDone }: { onDone: (d: Draft) => void }) {
       <h2 className="h2">Enter a flight</h2>
       <div className="grid2">
         <AirportField label="From" value={from} onChange={setFrom} />
-        <AirportField label="To" value={to} onChange={setTo} />
+        <AirportField label="To" value={to} onChange={setTo} options={toOptions} placeholder={from ? 'Where to?' : 'Code or city'} />
       </div>
+
+      {both && direct && airlines.length > 0 && (
+        <div className="route-ok">
+          <span className="eyebrow" style={{ color: '#1d6b4f' }}>✓ Direct flights on this route</span>
+          <div className="chips" style={{ marginTop: 8 }}>
+            {airlines.map(c => (
+              <button type="button" key={c.code} className={`chip ${flight.toUpperCase().startsWith(c.code) ? 'on' : ''}`}
+                onClick={() => { setFlight(`${c.code} `); flightRef.current?.focus(); }}>
+                <b style={{ fontFamily: 'var(--f-mono)', fontSize: 12, marginRight: 6 }}>{c.code}</b>{c.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {both && routes && !direct && (
+        <div className="route-warn" role="status">
+          <b>There's no direct flight from {from!.city} to {to!.city} right now.</b>
+          {alternatives.length > 0 && <>
+            <div style={{ marginTop: 4 }}>Flights to {to!.city} leave from:</div>
+            <div className="chips" style={{ marginTop: 8 }}>
+              {alternatives.map(c => { const a = getAirport(c)!; return (
+                <button type="button" key={c} className="chip" onClick={() => setFrom(a)}>
+                  <b style={{ fontFamily: 'var(--f-display)', fontWeight: 900, letterSpacing: '.03em', marginRight: 5 }}>{c}</b>{a.city}
+                </button>
+              ); })}
+            </div>
+          </>}
+          <label className="anyway"><input type="checkbox" checked={anyway} onChange={e => setAnyway(e.target.checked)} /> It was an older, connecting or charter flight. Add it anyway.</label>
+        </div>
+      )}
+
       <div className="field"><label>Date</label><input className="input" type="date" value={date} onChange={e => setDate(e.target.value)} /></div>
       <div className="grid2">
-        <div className="field"><label>Flight (optional)</label><input className="input" value={flight} placeholder="PR 2524" onChange={e => setFlight(e.target.value)} /></div>
+        <div className="field"><label>Flight (optional)</label><input ref={flightRef} className="input" value={flight} placeholder={airlines[0] ? `${airlines[0].code} 123` : 'PR 102'} onChange={e => setFlight(e.target.value)} /></div>
         <div className="field"><label>Seat (optional)</label><input className="input" value={seat} placeholder="12A" onChange={e => setSeat(e.target.value)} /></div>
       </div>
       <div className="field"><label>Class</label>
@@ -210,6 +278,7 @@ function ManualEntry({ onDone }: { onDone: (d: Draft) => void }) {
         </div>
       </div>
       <button className="btn block" disabled={!ok}>Print my stub</button>
+      {routes && <p className="hint" style={{ margin: '-4px 0 0', textAlign: 'center' }}>Routes updated {new Date(routes.updated + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</p>}
     </form>
   );
 }

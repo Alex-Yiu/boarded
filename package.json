@@ -9,7 +9,8 @@
     "build:single": "vite build --mode single --outDir dist-single",
     "preview": "vite preview",
     "test": "vitest run",
-    "data:airports": "node scripts/build-airports.mjs"
+    "data:airports": "node scripts/build-airports.mjs",
+    "data:routes": "node scripts/build-routes.mjs"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",

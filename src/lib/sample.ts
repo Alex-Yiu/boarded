@@ -1,4 +1,6 @@
 // Demo boarding-pass barcodes (made-up passenger, valid BCBP layout) for trying the app without a real pass.
+import { loadRoutes, randomRoute } from './routes';
+
 const pad = (s: string, n: number) => s.padEnd(n, ' ').slice(0, n);
 
 export function makeBcbp(o: { from: string; to: string; carrier: string; flight: string; julian: number; compartment: string; seat: string }) {
@@ -7,17 +9,15 @@ export function makeBcbp(o: { from: string; to: string; carrier: string; flight:
     o.seat.padStart(4, '0') + pad('0042', 5) + '1' + '00';
 }
 
-const ROUTES = [
-  ['CRK', 'ENI', 'T6', '112'], ['BXU', 'MNL', '5J', '788'], ['MNL', 'NRT', 'PR', '428'], ['CEB', 'IAO', 'PR', '2367'],
-  ['MNL', 'KTM', 'PR', '536'], ['MNL', 'SIN', '5J', '803'], ['MNL', 'MPH', '5J', '895'], ['MNL', 'ICN', 'PR', '468'],
-  ['MNL', 'TAG', 'PR', '2775'], ['MNL', 'DPS', 'PR', '535'], ['MNL', 'ZQN', 'NZ', '7'], ['MNL', 'PPS', 'Z2', '423'],
-];
-const SEATS = ['12A', '23F', '14C', '31B', '7D', '18A', '40K', '21E'];
+const SEATS = ['12A', '23F', '14C', '31B', '7D', '18A', '40K', '21E', '3A', '27H', '9C', '35F'];
+const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
-export function randomSampleBcbp(today = new Date()): string {
-  const [from, to, carrier, flight] = ROUTES[Math.floor(Math.random() * ROUTES.length)];
+/** A sample pass on a real, currently flown route, anywhere in the world. */
+export async function randomSampleBcbp(today = new Date()): Promise<string> {
+  const { from, to, carrier } = randomRoute(await loadRoutes());
   const start = new Date(today.getFullYear(), 0, 0).getTime();
   const dayToday = Math.floor((today.getTime() - start) / 86400000);
-  const julian = Math.max(1, dayToday - Math.floor(Math.random() * 60));
-  return makeBcbp({ from, to, carrier, flight, julian, compartment: Math.random() < 0.15 ? 'J' : 'Y', seat: SEATS[Math.floor(Math.random() * SEATS.length)] });
+  const julian = Math.max(1, dayToday - Math.floor(Math.random() * 90));
+  const flight = String(Math.floor(Math.random() * (Math.random() < .5 ? 900 : 2900)) + 1);
+  return makeBcbp({ from, to, carrier, flight, julian, compartment: Math.random() < 0.12 ? 'J' : 'Y', seat: pick(SEATS) });
 }

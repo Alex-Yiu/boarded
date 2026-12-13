@@ -75,7 +75,7 @@ export default function App() {
 
   if (!stubs || onboarded === 'loading') return null;
 
-  const startSample = (n = { first: '', last: '' }) => { if (n.first.trim() || n.last.trim()) saveTravelerParts(n.first, n.last); setMeta('onboarded', true); reset({ name: 'new', drafts: draftsFromPass(parseBcbp(randomSampleBcbp()), 'sample') }); };
+  const startSample = async (n = { first: '', last: '' }) => { if (n.first.trim() || n.last.trim()) saveTravelerParts(n.first, n.last); setMeta('onboarded', true); reset({ name: 'new', drafts: draftsFromPass(parseBcbp(await randomSampleBcbp()), 'sample') }); };
 
   if (!onboarded && !stubs.length) {
     if (welcomePrivacy) return <div className="app"><Privacy onBack={() => { setWelcomePrivacy(false); window.scrollTo({ top: 0 }); }} /></div>;

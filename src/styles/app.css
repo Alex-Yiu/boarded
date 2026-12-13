@@ -418,3 +418,9 @@ input, select, textarea { font: inherit; color: inherit; }
 .st-shadow * { fill: #1d2a4d !important; stroke: #1d2a4d !important; }
 .st-shadow { opacity: .13; }
 .st-cut text, .st-shadow text { stroke-width: 8px !important; }
+.route-ok { background: #e6f4ec; border-radius: 16px; padding: 12px 14px; }
+.route-ok .chip, .route-warn .chip { background: #fff; font-size: 13px; min-height: 34px; padding: 6px 12px; }
+.route-ok .chip.on { background: var(--ink); color: var(--cream); }
+.route-warn { background: #fdf0dc; color: #6a4a12; border-radius: 16px; padding: 12px 14px; font-size: 14px; line-height: 1.45; }
+.route-warn .anyway { display: flex; gap: 8px; align-items: flex-start; margin-top: 12px; font-size: 13px; cursor: pointer; }
+.route-warn .anyway input { margin-top: 3px; accent-color: var(--ink); }

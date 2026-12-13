@@ -7,7 +7,7 @@ import { Tilt } from '../components/Tilt';
 const today = new Date();
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const HERO: StubData = {
-  from: 'CRK', to: 'ENI', date: iso(today), flightNo: 'T6 112', seat: '2A', cabinClass: 'Economy',
+  from: 'CRK', to: 'ENI', date: iso(today), flightNo: 'DG 6021', seat: '2A', cabinClass: 'Economy',
   stickers: [{ id: 'tropical-coconut', theme: 'tropical', tilt: -8 }, { id: 'tropical-wave', theme: 'tropical', tilt: 9 }],
 };
 
