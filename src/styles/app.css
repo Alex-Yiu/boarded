@@ -40,7 +40,7 @@
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; }
+html, body { margin: 0; height: 100%; overflow-x: clip; }
 body {
   font-family: var(--f-body);
   font-size: 16px;
@@ -424,3 +424,11 @@ input, select, textarea { font: inherit; color: inherit; }
 .route-warn { background: #fdf0dc; color: #6a4a12; border-radius: 16px; padding: 12px 14px; font-size: 14px; line-height: 1.45; }
 .route-warn .anyway { display: flex; gap: 8px; align-items: flex-start; margin-top: 12px; font-size: 13px; cursor: pointer; }
 .route-warn .anyway input { margin-top: 3px; accent-color: var(--ink); }
+
+/* ---------- welcome: shuffling deck of stubs ---------- */
+.deck { position: relative; aspect-ratio: 360 / 212; cursor: pointer; -webkit-user-select: none; user-select: none; }
+.deck-card { position: absolute; inset: 0; will-change: transform, opacity; }
+.deck-ghost { position: absolute; inset: 2% 3%; border-radius: 14px; background: var(--paper); box-shadow: 0 8px 20px -10px rgba(22, 24, 29, .25), 0 0 0 1px rgba(22, 24, 29, .04); }
+.deck-dots { display: flex; justify-content: center; gap: 5px; margin-top: 22px; }
+.deck-dots span { width: 5px; height: 5px; border-radius: 3px; background: var(--line-2); transition: width .3s var(--ease), background .3s; }
+.deck-dots span.on { width: 16px; background: var(--ink); }

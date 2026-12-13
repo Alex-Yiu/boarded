@@ -65,11 +65,13 @@ interface Props {
   name?: string;
   /** Animate stickers popping on (new stub). */
   popStickers?: boolean;
+  /** Seconds before stickers pop on (default suits the printing animation). */
+  popDelay?: number;
   onStickerTap?: (index: number) => void;
   selectedSticker?: number | null;
 }
 
-export const StubFront = forwardRef<HTMLDivElement, Props>(function StubFront({ stub, serial, name, popStickers, onStickerTap, selectedSticker }, ref) {
+export const StubFront = forwardRef<HTMLDivElement, Props>(function StubFront({ stub, serial, name, popStickers, popDelay = 0.9, onStickerTap, selectedSticker }, ref) {
   const theme = themeForAirport(stub.to);
   const country = getAirport(stub.to)?.country;
   const flag = flagFor(country);
@@ -109,7 +111,7 @@ export const StubFront = forwardRef<HTMLDivElement, Props>(function StubFront({ 
             <Bars seed={`${stub.from}${stub.to}${stub.date}`} />
           </div>
         </div>
-        <StickerLayer stickers={stub.stickers} pop={popStickers} onTap={onStickerTap} selected={selectedSticker} />
+        <StickerLayer stickers={stub.stickers} pop={popStickers} popDelay={popDelay} onTap={onStickerTap} selected={selectedSticker} />
       </div>
     </div>
   );
@@ -119,7 +121,7 @@ function shortClass(c: string) {
   return ({ Economy: 'ECON', 'Premium Economy': 'PREM', Business: 'BIZ', First: 'FIRST' } as Record<string, string>)[c] ?? '—';
 }
 
-function StickerLayer({ stickers, pop, onTap, selected }: { stickers: PlacedSticker[]; pop?: boolean; onTap?: (i: number) => void; selected?: number | null }) {
+function StickerLayer({ stickers, pop, popDelay = 0.9, onTap, selected }: { stickers: PlacedSticker[]; pop?: boolean; popDelay?: number; onTap?: (i: number) => void; selected?: number | null }) {
   return (
     <div className="stub-stickers">
       {stickers.slice(0, 3).map((s, i) => {
@@ -134,7 +136,7 @@ function StickerLayer({ stickers, pop, onTap, selected }: { stickers: PlacedStic
               aria-label={onTap ? 'Remove sticker' : undefined}
               initial={{ scale: 0, rotate: s.tilt - 30, opacity: 0 }}
               animate={{ scale: 1, rotate: s.tilt, opacity: 1, left: style.left, top: style.top, width: style.width, height: style.height }}
-              transition={{ type: 'spring', stiffness: 420, damping: 18, delay: pop ? 0.9 + i * 0.2 : 0 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 18, delay: pop ? popDelay + i * 0.18 : 0 }}
               whileTap={onTap ? { scale: 0.9 } : undefined}>
               {inner}
             </motion.button>
