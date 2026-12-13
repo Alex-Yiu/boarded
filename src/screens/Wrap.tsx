@@ -6,7 +6,7 @@ import { usePhotoUrl } from '../components/usePhotoUrl';
 import { cityName, getAirport } from '../lib/airports';
 import { routeKm } from '../lib/geo';
 import { possessive } from '../lib/name';
-import { nodeToPng, shareOrDownload } from '../lib/share';
+import { nodeToPng, shareOrDownload, toStory } from '../lib/share';
 import { buildWrap, formatKm, SEAT_PERSONALITY, type Wrap as WrapData } from '../lib/stats';
 import { THEMES } from '../lib/themes';
 import type { Stub } from '../lib/types';
@@ -500,7 +500,9 @@ export function Wrap({ stubs, year, onClose, notify, travelerName = '', friendly
     setSharingSlide(true); setCapturing(true);
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
     try {
-      const blob = await nodeToPng(node, 1080 / node.clientWidth);
+      // Capture sharp enough for a 1920 px tall story, then fit it into an exact 1080 × 1920 frame.
+      const shot = await nodeToPng(node, Math.min(3, (1920 * .92) / node.clientHeight));
+      const blob = await toStory(shot, slide.back.base);
       const r = await shareOrDownload(blob, `boarded-wrap-${year}-${slide.key}.png`, `My ${year} in the air ✈️ #boarded`);
       if (r === 'downloaded') notify('Slide saved');
     } catch { notify('Could not make the image'); }

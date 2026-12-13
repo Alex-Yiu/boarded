@@ -11,6 +11,8 @@ export function Sticker({ id, size = 96, className, style }: {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const def = STICKERS[id] ?? STICKERS['default-plane'];
   const f = `dc${uid}`;
+  // Flat modern stickers get only a whisper of paper grain.
+  const grain = 0.1;
   return (
     <svg viewBox="-10 -10 140 140" width={size} height={size} className={className} style={style}
       role="img" aria-label={def.label}>
@@ -28,7 +30,7 @@ export function Sticker({ id, size = 96, className, style }: {
           <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="7" result="noise" />
           <feColorMatrix in="noise" type="matrix" values="0 0 0 0 0.1  0 0 0 0 0.05  0 0 0 0 0.12  0 0 0 -2.6 1.45" result="specks" />
           <feComposite in="specks" in2="SourceAlpha" operator="in" result="grain" />
-          <feComponentTransfer in="grain" result="grainSoft"><feFuncA type="linear" slope="0.35" /></feComponentTransfer>
+          <feComponentTransfer in="grain" result="grainSoft"><feFuncA type="linear" slope={grain} /></feComponentTransfer>
           <feMerge>
             <feMergeNode in="shadow" />
             <feMergeNode in="white" />
