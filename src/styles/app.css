@@ -445,3 +445,10 @@ input, select, textarea { font: inherit; color: inherit; }
 
 /* preview-only shortcut off the welcome screen */
 .peek-skip { position: fixed; top: 10px; right: 10px; z-index: 50; font: 600 12px/1 var(--f-body); padding: 9px 12px; border-radius: 99px; border: 0; background: var(--ink); color: var(--paper, #fff); opacity: .85; cursor: pointer; }
+span.boot-mark { display: block; }
+span.boot-mark svg { width: 100%; height: 100%; display: block; }
+
+.tips-files { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.tips-files p { margin: 8px 0 0; }
+.file-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.file-chips span { font: 500 11px/1 var(--f-mono); letter-spacing: .02em; padding: 6px 9px; border-radius: 99px; background: var(--sunk); color: var(--ink); }

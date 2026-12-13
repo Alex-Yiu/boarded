@@ -24,8 +24,10 @@ const HEROES: StubData[] = [
 const SHUFFLE_MS = 4200;
 
 type Name = { first: string; last: string };
-export function Welcome({ onScan, onSample, onPrivacy }: { onScan: (n: Name) => void; onSample: (n: Name) => void; onPrivacy: () => void }) {
+export function Welcome({ onScan, onSample, onPrivacy }: { onScan: (n: Name) => void; onSample: (n: Name) => void | Promise<void>; onPrivacy: () => void }) {
   const [name, setName] = useState<Name>({ first: '', last: '' });
+  const [sampling, setSampling] = useState(false);
+  const [sampleError, setSampleError] = useState(false);
   const [i, setI] = useState(0);
   const [typing, setTyping] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -84,7 +86,11 @@ export function Welcome({ onScan, onSample, onPrivacy }: { onScan: (n: Name) => 
 
       <div style={{ display: 'grid', gap: 6, marginTop: 22 }}>
         <button className="btn block" onClick={() => onScan(name)}>Scan your first pass</button>
-        <button className="link" onClick={() => onSample(name)}>Try it with a sample pass</button>
+        <button className="link" disabled={sampling} onClick={async () => {
+          setSampling(true); setSampleError(false);
+          try { await onSample(name); } catch { setSampleError(true); } finally { setSampling(false); }
+        }}>{sampling ? 'Picking a flight…' : 'Try it with a sample pass'}</button>
+        {sampleError && <p className="hint" role="alert" style={{ textAlign: 'center', color: 'var(--red-d)' }}>Couldn't load a sample flight. Check your connection and try again.</p>}
       </div>
 
       <div className="foot">

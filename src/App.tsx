@@ -16,6 +16,7 @@ import { NewStub } from './screens/NewStub';
 import { Scan } from './screens/Scan';
 import { Stats } from './screens/Stats';
 import { Welcome } from './screens/Welcome';
+import { Boot } from './components/Boot';
 import { Privacy } from './screens/Privacy';
 import { Wrap } from './screens/Wrap';
 import { saveTravelerParts, useTraveler } from './lib/name';
@@ -75,15 +76,21 @@ export default function App() {
 
   const unlockedRare = BADGES.filter(b => b.sticker && badges.some(x => x.id === b.id)).map(b => b.sticker!);
 
-  if (!stubs || onboarded === 'loading') return null;
+  if (!stubs || onboarded === 'loading') return <Boot />;
 
-  const startSample = async (n = { first: '', last: '' }) => { if (n.first.trim() || n.last.trim()) saveTravelerParts(n.first, n.last); setMeta('onboarded', true); reset({ name: 'new', drafts: draftsFromPass(parseBcbp(await randomSampleBcbp()), 'sample') }); };
+  const startSample = async (n = { first: '', last: '' }) => {
+    const drafts = draftsFromPass(parseBcbp(await randomSampleBcbp()), 'sample'); // load first, so a slow or failed load leaves the welcome screen as is
+    setPeekWelcome(false);
+    if (n.first.trim() || n.last.trim()) saveTravelerParts(n.first, n.last);
+    setMeta('onboarded', true);
+    reset({ name: 'new', drafts });
+  };
 
   if (peekWelcome || (!onboarded && !stubs.length)) {
     if (welcomePrivacy) return <div className="app"><Privacy onBack={() => { setWelcomePrivacy(false); window.scrollTo({ top: 0 }); }} /></div>;
     return <div className="app">
       {peekWelcome && stubs.length > 0 && <button className="peek-skip" onClick={() => setPeekWelcome(false)}>Preview · Skip to my stubs →</button>}
-      <Welcome onPrivacy={() => { setWelcomePrivacy(true); window.scrollTo({ top: 0 }); }} onScan={n => { setPeekWelcome(false); if (n.first.trim() || n.last.trim()) saveTravelerParts(n.first, n.last); setMeta('onboarded', true); reset({ name: 'scan' }); }} onSample={n => { setPeekWelcome(false); return startSample(n); }} />
+      <Welcome onPrivacy={() => { setWelcomePrivacy(true); window.scrollTo({ top: 0 }); }} onScan={n => { setPeekWelcome(false); if (n.first.trim() || n.last.trim()) saveTravelerParts(n.first, n.last); setMeta('onboarded', true); reset({ name: 'scan' }); }} onSample={startSample} />
     </div>;
   }
 

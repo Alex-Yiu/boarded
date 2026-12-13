@@ -6,6 +6,7 @@ import { BcbpError, parseBcbp } from '../lib/bcbp';
 import { draftsFromPass, type Draft } from '../lib/draft';
 import { randomSampleBcbp } from '../lib/sample';
 import { readImage, readImageFile, warmUpScanner } from '../lib/scan';
+import { isWalletFile, PassFileError, readWalletFile } from '../lib/pkpass';
 import type { CabinClass } from '../lib/types';
 import { carriersFor, destinationsFrom, hasRoute, loadRoutes, originsTo, type RouteIndex } from '../lib/routes';
 
@@ -21,9 +22,11 @@ export function Scan({ onBack, onDrafts }: { onBack: () => void; onDrafts: (d: D
   const [manual, setManual] = useState(false);
   const doneRef = useRef(false);
 
-  const handleText = (text: string, source: 'scan' | 'sample') => {
+  const [sampling, setSampling] = useState(false);
+
+  const handleText = (text: string | string[], source: 'scan' | 'sample') => {
     try {
-      const drafts = draftsFromPass(parseBcbp(text), source);
+      const drafts = (Array.isArray(text) ? text : [text]).flatMap(t => draftsFromPass(parseBcbp(t), source));
       doneRef.current = true;
       stopCamera();
       navigator.vibrate?.(40);
@@ -88,11 +91,12 @@ export function Scan({ onBack, onDrafts }: { onBack: () => void; onDrafts: (d: D
     if (!f) return;
     setBusy(true); setError(null);
     try {
+      if (isWalletFile(f)) { handleText(await readWalletFile(f), 'scan'); return; }
       const text = await readImageFile(f);
-      if (!text) setError("Couldn't find a barcode in that image. Crop closer to the barcode, or enter the flight by hand.");
+      if (!text) setError("Couldn't find a barcode in that image. Use a screenshot or a sharp, well-lit photo with the barcode filling most of it, or enter the flight by hand.");
       else handleText(text, 'scan');
-    } catch {
-      setError("Couldn't open that image.");
+    } catch (e) {
+      setError(e instanceof PassFileError ? e.message : "Couldn't open that file. Upload a screenshot, a photo or an Apple Wallet pass.");
     } finally {
       setBusy(false);
       if (fileRef.current) fileRef.current.value = ''; // the image itself is not kept
@@ -128,13 +132,18 @@ export function Scan({ onBack, onDrafts }: { onBack: () => void; onDrafts: (d: D
       {error && <div className="error" role="alert">{error}</div>}
 
       <div className="scan-actions">
-        <input ref={fileRef} type="file" accept="image/*" hidden onChange={e => onFile(e.target.files?.[0])} />
+        <input ref={fileRef} type="file" accept="image/*,.pkpass,.pkpasses,application/vnd.apple.pkpass,application/vnd.apple.pkpasses" hidden onChange={e => onFile(e.target.files?.[0])} />
         <button className="btn secondary block" onClick={() => fileRef.current?.click()} disabled={busy}>
-          <Icon name="upload" /> {busy ? 'Reading…' : 'Upload screenshot'}
+          <Icon name="upload" /> {busy ? 'Reading…' : 'Upload a file'}
         </button>
         <div style={{ display: 'flex', justifyContent: 'center', gap: 18 }}>
           <button className="link" onClick={() => { stopCamera(); setCam('idle'); setManual(true); }}>Enter manually</button>
-          <button className="link" onClick={async () => handleText(await randomSampleBcbp(), 'sample')}>Try a sample pass</button>
+          <button className="link" disabled={sampling} onClick={async () => {
+            setSampling(true); setError(null);
+            try { handleText(await randomSampleBcbp(), 'sample'); }
+            catch { setError("Couldn't load a sample flight. Check your connection and try again."); }
+            finally { setSampling(false); }
+          }}>{sampling ? 'Picking a flight…' : 'Try a sample pass'}</button>
         </div>
       </div>
 
@@ -144,7 +153,13 @@ export function Scan({ onBack, onDrafts }: { onBack: () => void; onDrafts: (d: D
           <li>Paper pass: flat, good light, no glare on the barcode.</li>
           <li>Mobile pass: screenshot it with the brightness up, then upload.</li>
           <li>Works with the square or the long barcode (Aztec, QR, PDF417).</li>
+          <li>Wallet pass: save the .pkpass file from your airline email, or in Wallet tap ⋯ → Share Pass → Save to Files (if your airline allows it), then upload it here.</li>
         </ul>
+        <div className="tips-files">
+          <b>Files you can upload</b>
+          <div className="file-chips"><span>PNG</span><span>JPG</span><span>.pkpass</span></div>
+          <p>Screenshots and photos of a boarding pass, or Apple Wallet passes. PDFs aren't supported yet: screenshot the pass instead.</p>
+        </div>
       </div>
 
       <Sheet open={manual} onClose={() => { setManual(false); startCamera(); }}>
