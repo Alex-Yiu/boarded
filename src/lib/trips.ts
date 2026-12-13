@@ -121,3 +121,12 @@ export const renameTrip = (tripId: string, name: string) => update(e => {
   if (name.trim()) names[tripId] = name.trim(); else delete names[tripId];
   return { ...e, names };
 });
+
+/** Break a trip back into single flights; the stubs stay. */
+export const ungroupTrip = (trip: Trip) => update(e => {
+  const rest = trip.stubs.slice(1).map(s => s.id);
+  const names = { ...e.names }; delete names[trip.id];
+  return { names, splits: uniq([...e.splits, ...rest]), joins: e.joins.filter(x => !rest.includes(x)) };
+});
+export const getTripEdits = async () => (await getMeta<TripEdits>('tripEdits')) ?? NO_EDITS;
+export const restoreTripEdits = (e: TripEdits) => setMeta('tripEdits', e);

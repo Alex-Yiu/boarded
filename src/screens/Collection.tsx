@@ -4,7 +4,9 @@ import { FlagBand, flagFor } from '../components/Flag';
 import { StubFront } from '../components/StubCard';
 import { Icon, Sheet } from '../components/ui';
 import { getAirport } from '../lib/airports';
-import { groupTrips, joinToPrevious, renameTrip, splitBefore, useAutoTrips, useTripEdits, type Group, type Trip } from '../lib/trips';
+import { getTripEdits, groupTrips, joinToPrevious, renameTrip, restoreTripEdits, splitBefore, ungroupTrip, useAutoTrips, useTripEdits, type Group, type Trip } from '../lib/trips';
+import { Swipe } from '../components/Swipe';
+import { db } from '../lib/db';
 import { yearOf } from '../lib/stats';
 import type { Stub } from '../lib/types';
 
@@ -35,6 +37,24 @@ export function Collection({ stubs, serials, travelerName, year, setYear, onOpen
   const autoTrips = useAutoTrips();
   const [openTrip, setOpenTrip] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<Trip | null>(null);
+  const [swiped, setSwiped] = useState<string | null>(null);
+  const [toDelete, setToDelete] = useState<{ title: string; stubs: Stub[] } | null>(null);
+  const [undo, setUndo] = useState<{ id: number; text: string; run: () => Promise<void> } | null>(null);
+
+  // Every delete and ungroup can be undone for a few seconds.
+  const offerUndo = (text: string, run: () => Promise<void>) => setUndo({ id: Date.now(), text, run });
+  const deleteStubs = async (list: Stub[]) => {
+    const before = await getTripEdits();
+    await db.stubs.bulkDelete(list.map(s => s.id));
+    setToDelete(null); setOpenTrip(null);
+    offerUndo(list.length > 1 ? `${list.length} stubs deleted` : 'Stub deleted', async () => { await db.stubs.bulkPut(list); await restoreTripEdits(before); });
+  };
+  const ungroup = async (trip: Trip) => {
+    const before = await getTripEdits();
+    await ungroupTrip(trip); setOpenTrip(null);
+    offerUndo('Trip ungrouped', () => restoreTripEdits(before));
+  };
+  const askDelete = (title: string, list: Stub[]) => setToDelete({ title, stubs: list });
   // Trips and single flights, oldest first; each trip sits in the month it started. Shown newest first.
   const groups = groupTrips(inYear, edits, autoTrips);
   const firstOf = (g: Group) => g.kind === 'trip' ? g.trip.stubs[0] : g.stub;
@@ -104,14 +124,19 @@ export function Collection({ stubs, serials, travelerName, year, setYear, onOpen
                   onToggle={() => setOpenTrip(o => o === g.trip.id ? null : g.trip.id)}
                   serials={serials} travelerName={travelerName} onOpen={onOpen} onRename={() => setRenaming(g.trip)}
                   prev={gi > 0 ? neighbour(groups[gi - 1]) : undefined} next={gi < groups.length - 1 ? neighbour(groups[gi + 1]) : undefined}
-                  onJoinPrev={async () => { await joinToPrevious(g.trip.id); setOpenTrip(firstOf(groups[gi - 1]).id); }} onJoinNext={() => joinToPrevious(firstOf(groups[gi + 1]).id)} />
+                  onJoinPrev={async () => { await joinToPrevious(g.trip.id); setOpenTrip(firstOf(groups[gi - 1]).id); }} onJoinNext={() => joinToPrevious(firstOf(groups[gi + 1]).id)}
+                  swiped={swiped} setSwiped={setSwiped} onUngroup={() => ungroup(g.trip)} onDelete={() => askDelete(g.trip.name, g.trip.stubs)} />
               ) : ((s: Stub) => (
-                <motion.button key={s.id} className="stack-item" onClick={() => onOpen(s.id)}
-                  style={{ zIndex: i, rotate: i % 2 ? 0.5 : -0.5 }}
-                  initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: i * 0.07, type: 'spring', stiffness: 160, damping: 20 }}
-                  whileHover={{ y: -10, rotate: 0, transition: { type: 'spring', stiffness: 300, damping: 20 } }} whileTap={{ scale: 0.97 }}>
-                  <StubFront stub={s} serial={serials.get(s.id)} name={s.travelerName || travelerName} />
-                </motion.button>
+                <motion.div key={s.id} className="stack-item" style={{ zIndex: swiped === s.id ? 40 : i }}
+                  initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: i * 0.07, type: 'spring', stiffness: 160, damping: 20 }}>
+                  <Swipe id={s.id} openId={swiped} setOpenId={setSwiped} bottomInset={i < list.length - 1 ? '41%' : '0px'}
+                    actions={[{ label: 'Delete', icon: 'trash', tone: 'danger', run: () => askDelete(`${s.from} → ${s.to}`, [s]) }]}>
+                    <motion.button className="stub-btn" onClick={() => onOpen(s.id)} style={{ rotate: i % 2 ? 0.5 : -0.5 }}
+                      whileHover={{ y: -10, rotate: 0, transition: { type: 'spring', stiffness: 300, damping: 20 } }} whileTap={{ scale: 0.97 }}>
+                      <StubFront stub={s} serial={serials.get(s.id)} name={s.travelerName || travelerName} />
+                    </motion.button>
+                  </Swipe>
+                </motion.div>
               ))(g.stub))}
             </div>
           </motion.section>
@@ -119,20 +144,61 @@ export function Collection({ stubs, serials, travelerName, year, setYear, onOpen
       )}
 
       <RenameSheet trip={renaming} onClose={() => setRenaming(null)} />
+      <DeleteSheet pending={toDelete} onCancel={() => setToDelete(null)} onConfirm={deleteStubs} />
+      <UndoBar undo={undo} onDone={() => setUndo(null)} />
     </div>
   );
 }
 
+const shortDate = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+function DeleteSheet({ pending, onCancel, onConfirm }: { pending: { title: string; stubs: Stub[] } | null; onCancel: () => void; onConfirm: (s: Stub[]) => void }) {
+  const list = pending?.stubs ?? [];
+  const extras = [list.some(s => s.photo) && 'photos', list.some(s => s.stickers.length) && 'stickers', list.some(s => s.note) && 'notes'].filter(Boolean) as string[];
+  return (
+    <Sheet open={!!pending} onClose={onCancel}>
+      {pending && (
+        <div style={{ display: 'grid', gap: 14 }}>
+          <h2 className="h2">Delete {list.length > 1 ? `“${pending.title}”` : pending.title}?</h2>
+          <p className="muted" style={{ margin: 0 }}>
+            {list.length > 1 ? `This removes ${list.length} stubs` : 'This removes the stub'}{extras.length ? `, with their ${extras.join(' and ').replace(/ and (?=.* and )/, ', ')}` : ''}.
+          </p>
+          <ul className="del-list">
+            {list.map(s => <li key={s.id}><b>{s.from} → {s.to}</b><span>{shortDate(s.date)}{s.flightNo ? ` · ${s.flightNo}` : ''}</span></li>)}
+          </ul>
+          <button className="btn block danger" onClick={() => onConfirm(list)}><Icon name="trash" size={18} /> Delete {list.length > 1 ? `${list.length} stubs` : 'stub'}</button>
+          <button className="btn secondary block" onClick={onCancel}>Keep {list.length > 1 ? 'them' : 'it'}</button>
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+function UndoBar({ undo, onDone }: { undo: { id: number; text: string; run: () => Promise<void> } | null; onDone: () => void }) {
+  useEffect(() => { if (!undo) return; const t = setTimeout(onDone, 6000); return () => clearTimeout(t); }, [undo, onDone]);
+  return (
+    <AnimatePresence>
+      {undo && (
+        <motion.div key={undo.id} className="undo-bar" role="status" initial={{ y: 30, opacity: 0, x: '-50%' }} animate={{ y: 0, opacity: 1, x: '-50%' }} exit={{ y: 30, opacity: 0, x: '-50%' }}>
+          <span>{undo.text}</span>
+          <button onClick={async () => { await undo.run(); onDone(); }}>Undo</button>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
 /* ---------- a trip: one stub with the others peeking out behind it; tap to fan them out ---------- */
-function TripStack({ trip, index, open, onDone, onToggle, serials, travelerName, onOpen, onRename, prev, next, onJoinPrev, onJoinNext }: {
+function TripStack({ trip, index, open, onDone, onToggle, serials, travelerName, onOpen, onRename, prev, next, onJoinPrev, onJoinNext, swiped, setSwiped, onUngroup, onDelete }: {
   trip: Trip; index: number; open: boolean; onDone: () => void; onToggle: () => void; serials: Map<string, number>; travelerName: string;
   onOpen: (id: string) => void; onRename: () => void; prev?: string; next?: string; onJoinPrev: () => void; onJoinNext: () => void;
+  swiped: string | null; setSwiped: (id: string | null) => void; onUngroup: () => void; onDelete: () => void;
 }) {
   const [splitting, setSplitting] = useState(false);
   const [cover, ...rest] = trip.stubs;
   const name = (s: Stub) => s.travelerName || travelerName;
   return (
-    <motion.div className={`stack-item trip ${open ? 'open' : ''}`} data-trip={trip.id} style={{ zIndex: open ? 50 : index }}
+    <motion.div className={`stack-item trip ${open ? 'open' : ''}`} data-trip={trip.id} style={{ zIndex: open ? 50 : swiped === trip.id ? 40 : index }}
       initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: index * 0.07, type: 'spring', stiffness: 160, damping: 20 }}>
       <button className="trip-head" onClick={() => { setSplitting(false); onToggle(); }} aria-expanded={open}>
         <span className="t">{trip.name}</span>
@@ -141,10 +207,15 @@ function TripStack({ trip, index, open, onDone, onToggle, serials, travelerName,
       </button>
 
       {!open ? (
-        <motion.button className="trip-cover" onClick={onToggle} whileTap={{ scale: 0.97 }} aria-label={`Open trip: ${trip.name}`}>
-          {rest.slice(0, 2).map((s, k) => <Ghost key={s.id} stub={s} depth={k + 1} />).reverse()}
-          <StubFront stub={cover} serial={serials.get(cover.id)} name={name(cover)} />
-        </motion.button>
+        <Swipe id={trip.id} openId={swiped} setOpenId={setSwiped} actions={[
+          { label: 'Ungroup', icon: 'ungroup', run: onUngroup },
+          { label: 'Delete', icon: 'trash', tone: 'danger', run: onDelete },
+        ]}>
+          <motion.button className="trip-cover" onClick={onToggle} whileTap={{ scale: 0.97 }} aria-label={`Open trip: ${trip.name}`}>
+            {rest.slice(0, 2).map((s, k) => <Ghost key={s.id} stub={s} depth={k + 1} />).reverse()}
+            <StubFront stub={cover} serial={serials.get(cover.id)} name={name(cover)} />
+          </motion.button>
+        </Swipe>
       ) : (
         <div className="trip-list">
           {trip.stubs.map((s, k) => (
@@ -168,6 +239,8 @@ function TripStack({ trip, index, open, onDone, onToggle, serials, travelerName,
               <button className={`chip ${splitting ? 'on' : ''}`} onClick={() => setSplitting(x => !x)}>{splitting ? 'Cancel split' : 'Split trip'}</button>
               {prev && <button className="chip" onClick={onJoinPrev}>+ Add {prev} before</button>}
               {next && <button className="chip" onClick={onJoinNext}>+ Add {next} after</button>}
+              <button className="chip" onClick={onUngroup}><Icon name="ungroup" size={15} /> Ungroup</button>
+              <button className="chip danger" onClick={onDelete}><Icon name="trash" size={15} /> Delete trip</button>
             </motion.div>
           </AnimatePresence>
         </div>
