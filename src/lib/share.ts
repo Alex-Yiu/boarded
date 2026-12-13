@@ -20,15 +20,12 @@ export async function shareOrDownload(blob: Blob, filename: string, text: string
 }
 
 /**
- * Fit a captured slide into a 1080 × 1920 Instagram story canvas.
- * The slide keeps its own proportions, sits at the top (its own top padding already clears
- * Instagram's header), and the space around it is filled with the slide's background colour,
- * leaving the bottom ~8% clear for Instagram's reply bar.
+ * Put a captured slide onto an exact 1080 × 1920 story canvas, filling it edge to edge.
+ * The slide is laid out at 9:16 before capture, so this only scales it (and trims a stray pixel).
  */
 export async function toStory(slide: Blob, background: string, W = 1080, H = 1920): Promise<Blob> {
   const img = await createImageBitmap(slide);
-  const safeBottom = Math.round(H * 0.08);
-  const scale = Math.min(W / img.width, (H - safeBottom) / img.height);
+  const scale = Math.max(W / img.width, H / img.height);
   const w = Math.round(img.width * scale), h = Math.round(img.height * scale);
   const canvas = document.createElement('canvas');
   canvas.width = W; canvas.height = H;
@@ -36,7 +33,7 @@ export async function toStory(slide: Blob, background: string, W = 1080, H = 192
   ctx.fillStyle = background;
   ctx.fillRect(0, 0, W, H);
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(img, Math.round((W - w) / 2), 0, w, h);
+  ctx.drawImage(img, Math.round((W - w) / 2), Math.round((H - h) / 2), w, h);
   img.close();
   return new Promise((res, rej) => canvas.toBlob(b => (b ? res(b) : rej(new Error('Could not make the image'))), 'image/png'));
 }

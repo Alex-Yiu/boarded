@@ -236,7 +236,7 @@ function useSlides(w: WrapData, share: ReactNode, name: string, friendly: string
             <motion.div {...fade(.3)} style={{ margin: '22px 0 0' }}><RouteMap stubs={w.stubs} /></motion.div>
             <div style={{ position: 'relative', flex: 1, marginTop: 14 }}>
               {w.stubs.slice(-3).map((st, i, arr) => (
-                <motion.div key={st.id} style={{ position: 'absolute', left: 0, right: 0, top: i * 44 }}
+                <motion.div key={st.id} style={{ position: 'absolute', left: 0, right: 0, top: i * 44, zIndex: i + 1 }}
                   initial={{ y: 260, rotate: 0, opacity: 0 }} animate={{ y: 0, rotate: (i - (arr.length - 1) / 2) * 3, opacity: 1 }}
                   transition={{ delay: .5 + i * .16, type: 'spring', stiffness: 110, damping: 17 }}>
                   <StubFront stub={st} name={st.travelerName || name} />
@@ -498,14 +498,20 @@ export function Wrap({ stubs, year, onClose, notify, travelerName = '', friendly
     const node = document.querySelector<HTMLDivElement>(`[data-capture="${slide.key}"]`);
     if (!node) return;
     setSharingSlide(true); setCapturing(true);
+    // Lay the slide out at exactly 9:16 for the capture, so its background reaches every edge of the story
+    // (phones are taller than 9:16; fitting the phone-shaped slide left plain bands down the sides).
+    const h = node.clientHeight, sw = Math.round(h * 9 / 16);
+    node.classList.add('story');
+    node.style.width = `${sw}px`;
+    node.style.setProperty('--story-safe', `${Math.round(h * .06)}px`);
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
     try {
-      // Capture sharp enough for a 1920 px tall story, then fit it into an exact 1080 × 1920 frame.
-      const shot = await nodeToPng(node, Math.min(3, (1920 * .92) / node.clientHeight));
+      const shot = await nodeToPng(node, Math.min(3, 1920 / h));
       const blob = await toStory(shot, slide.back.base);
       const r = await shareOrDownload(blob, `boarded-wrap-${year}-${slide.key}.png`, `My ${year} in the air ✈️ #boarded`);
       if (r === 'downloaded') notify('Slide saved');
     } catch { notify('Could not make the image'); }
+    node.classList.remove('story'); node.style.width = ''; node.style.removeProperty('--story-safe');
     setCapturing(false); setSharingSlide(false);
   };
   const [i, setI] = useState(0);
@@ -545,6 +551,7 @@ export function Wrap({ stubs, year, onClose, notify, travelerName = '', friendly
               transition={{ duration: k === i && !s.noAuto ? SLIDE_MS / 1000 : 0, ease: 'linear' }} /></i>
           ))}
         </div>
+        {sharingSlide && <div className="wrap-saving" style={{ background: slide.back.base, color: slide.fg }}><span>Making your story…</span></div>}
         <button className="icon-btn wrap-close" style={{ color: slide.fg }} onClick={onClose} aria-label="Close Wrap"><Icon name="close" size={20} /></button>
         {!slide.noAuto && <>
           <button className="wrap-tap" style={{ left: 0, width: '35%' }} onClick={() => go(-1)} aria-label="Previous" />
