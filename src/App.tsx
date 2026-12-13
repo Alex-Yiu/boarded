@@ -20,7 +20,7 @@ import { Boot } from './components/Boot';
 import { Privacy } from './screens/Privacy';
 import { Wrap } from './screens/Wrap';
 import { saveTravelerParts, useTraveler } from './lib/name';
-import { groupTrips, useTripEdits, type Group } from './lib/trips';
+import { groupTrips, useAutoTrips, useTripEdits, type Group } from './lib/trips';
 import { yearOf } from './lib/stats';
 
 type Route =
@@ -37,6 +37,7 @@ export default function App() {
   const { name: travelerName, friendly: friendlyName, showOnShares } = useTraveler();
   const lastBackup = useLiveQuery(() => getMeta<number>('lastBackupAt'), []);
   const tripEdits = useTripEdits();
+  const autoTrips = useAutoTrips();
   const [stack, setStack] = useState<Route[]>([{ name: 'collection' }]);
   const [year, setYear] = useState(new Date().getFullYear());
   const [statsYear, setStatsYear] = useState<number | 'all'>(new Date().getFullYear());
@@ -92,7 +93,12 @@ export default function App() {
   if (peekWelcome || (!onboarded && !stubs.length)) {
     if (welcomePrivacy) return <div className="app"><Privacy onBack={() => { setWelcomePrivacy(false); window.scrollTo({ top: 0 }); }} /></div>;
     return <div className="app">
-      {peekWelcome && stubs.length > 0 && <button className="peek-skip" onClick={() => setPeekWelcome(false)}>Preview · Skip to my stubs →</button>}
+      {peekWelcome && stubs.length > 0 && (
+        <div className="peek-bar">
+          <PreviewReset count={stubs.length} />
+          <button className="peek-skip" onClick={() => setPeekWelcome(false)}>Skip to my stubs →</button>
+        </div>
+      )}
       <Welcome onPrivacy={() => { setWelcomePrivacy(true); window.scrollTo({ top: 0 }); }} onScan={n => { setPeekWelcome(false); if (n.first.trim() || n.last.trim()) saveTravelerParts(n.first, n.last); setMeta('onboarded', true); reset({ name: 'scan' }); }} onSample={startSample} />
     </div>;
   }
@@ -102,7 +108,7 @@ export default function App() {
   // The trip this stub is in, or the flights either side of it (to make a trip with).
   const tripCtx = (() => {
     if (!current) return {};
-    const groups = groupTrips(stubs.filter(s => yearOf(s) === yearOf(current)), tripEdits);
+    const groups = groupTrips(stubs.filter(s => yearOf(s) === yearOf(current)), tripEdits, autoTrips);
     const i = groups.findIndex(g => g.kind === 'trip' ? g.trip.stubs.includes(current) : g.stub === current);
     const g = groups[i];
     if (g?.kind === 'trip') return { trip: g.trip };
@@ -161,5 +167,18 @@ export default function App() {
       </AnimatePresence>
       <Toast toast={toast} />
     </div>
+  );
+}
+
+/** Preview builds only: erase everything saved in this browser and start over. Asks twice. */
+function PreviewReset({ count }: { count: number }) {
+  const [sure, setSure] = useState(false);
+  useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 4000); return () => clearTimeout(t); }, [sure]);
+  return (
+    <button className={`peek-skip ${sure ? 'danger' : ''}`} onClick={async () => {
+      if (!sure) { setSure(true); return; }
+      await Promise.all(db.tables.map(t => t.clear()));
+      location.reload();
+    }}>{sure ? `Tap again to erase ${count} stub${count > 1 ? 's' : ''}` : 'Start fresh'}</button>
   );
 }

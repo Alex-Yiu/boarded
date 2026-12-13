@@ -24,8 +24,34 @@ describe('trips', () => {
     expect(g.map(x => x.kind === 'trip' && x.trip.name)).toEqual(['Boracay', 'Cebu']);
   });
 
-  it('keeps flights more than 4 days apart separate', () => {
-    expect(shape(groupTrips([st('CRK', 'ENI', '2026-10-14'), st('ENI', 'CRK', '2026-10-19')]))).toEqual(['CRKENI', 'ENICRK']);
+  it('groups a normal week away, since the flights connect', () => {
+    const g = groupTrips([st('CRK', 'ENI', '2026-10-14'), st('ENI', 'CRK', '2026-10-21')]);
+    expect(shape(g)).toEqual(['CRKENI ENICRK']);
+    expect(g[0].kind === 'trip' && g[0].trip.name).toBe('El Nido');
+  });
+
+  it('never groups flights that do not connect, however close the dates', () => {
+    // The reported bug: Beijing → Shiyan and Izmir → Malatya a day apart became a "Turkey" trip.
+    expect(shape(groupTrips([st('PEK', 'WDS', '2026-12-05'), st('ADB', 'MLX', '2026-12-06')]))).toEqual(['PEKWDS', 'ADBMLX']);
+  });
+
+  it('names a hand-joined trip after every country in it', () => {
+    const a = st('PEK', 'WDS', '2026-12-05'), b = st('ADB', 'MLX', '2026-12-06');
+    const g = groupTrips([a, b], { names: {}, splits: [], joins: [b.id] });
+    expect(g[0].kind === 'trip' && g[0].trip.name).toBe('China + Turkey');
+  });
+
+  it('allows a different airport in the same country while abroad (Tokyo in, Osaka out)', () => {
+    const g = groupTrips([st('MNL', 'NRT', '2026-04-01'), st('KIX', 'MNL', '2026-04-09')]);
+    expect(shape(g)).toEqual(['MNLNRT KIXMNL']);
+    expect(g[0].kind === 'trip' && g[0].trip.name).toBe('Japan');
+  });
+
+  it('stops after 30 days, and can be switched off', () => {
+    expect(shape(groupTrips([st('MNL', 'LAX', '2026-01-02'), st('LAX', 'MNL', '2026-02-10')]))).toEqual(['MNLLAX', 'LAXMNL']);
+    const j = [st('MNL', 'NRT', '2026-03-10'), st('NRT', 'MNL', '2026-03-14')];
+    expect(shape(groupTrips(j, undefined, false))).toEqual(['MNLNRT', 'NRTMNL']);
+    expect(shape(groupTrips(j, { names: {}, splits: [], joins: [j[1].id] }, false))).toEqual(['MNLNRT NRTMNL']);
   });
 
   it('names multi-country trips', () => {
@@ -39,7 +65,7 @@ describe('trips', () => {
     const [a, b, c] = japan;
     const split: TripEdits = { names: {}, splits: [b.id], joins: [] };
     expect(shape(groupTrips(japan, split))).toEqual(['MNLNRT', 'NRTKIX KIXMNL']);
-    const far = [st('CRK', 'ENI', '2026-10-14'), st('ENI', 'CRK', '2026-10-21')];
+    const far = [st('CRK', 'ENI', '2026-10-14'), st('ENI', 'CRK', '2026-11-21')];
     expect(shape(groupTrips(far, { names: {}, splits: [], joins: [far[1].id] }))).toEqual(['CRKENI ENICRK']);
     const named = groupTrips(japan, { names: { [a.id]: 'Sakura run' }, splits: [], joins: [] });
     expect(named[0].kind === 'trip' && [named[0].trip.name, named[0].trip.custom]).toEqual(['Sakura run', true]);

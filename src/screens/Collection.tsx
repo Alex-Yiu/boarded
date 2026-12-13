@@ -4,7 +4,7 @@ import { FlagBand, flagFor } from '../components/Flag';
 import { StubFront } from '../components/StubCard';
 import { Icon, Sheet } from '../components/ui';
 import { getAirport } from '../lib/airports';
-import { groupTrips, joinToPrevious, renameTrip, splitBefore, useTripEdits, type Group, type Trip } from '../lib/trips';
+import { groupTrips, joinToPrevious, renameTrip, splitBefore, useAutoTrips, useTripEdits, type Group, type Trip } from '../lib/trips';
 import { yearOf } from '../lib/stats';
 import type { Stub } from '../lib/types';
 
@@ -32,10 +32,11 @@ export function Collection({ stubs, serials, travelerName, year, setYear, onOpen
   const years = [...new Set([now.getFullYear(), ...stubs.map(yearOf)])].sort((a, b) => b - a);
   const inYear = stubs.filter(s => yearOf(s) === year);
   const edits = useTripEdits();
+  const autoTrips = useAutoTrips();
   const [openTrip, setOpenTrip] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<Trip | null>(null);
   // Trips and single flights, oldest first; each trip sits in the month it started. Shown newest first.
-  const groups = groupTrips(inYear, edits);
+  const groups = groupTrips(inYear, edits, autoTrips);
   const firstOf = (g: Group) => g.kind === 'trip' ? g.trip.stubs[0] : g.stub;
   const byMonth = new Map<number, { g: Group; i: number }[]>();
   groups.map((g, i) => ({ g, i })).reverse().forEach(x => { const m = +firstOf(x.g).date.slice(5, 7) - 1; byMonth.set(m, [...(byMonth.get(m) ?? []), x]); });

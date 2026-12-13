@@ -36,7 +36,7 @@ const CITY = { NRT:'Tokyo', HND:'Tokyo', KIX:'Osaka', ITM:'Osaka', ICN:'Seoul', 
   BKK:'Bangkok', DMK:'Bangkok', MPH:'Boracay', KLO:'Kalibo', TAG:'Bohol', IAO:'Siargao', USU:'Coron', DPS:'Bali',
   PVG:'Shanghai', SHA:'Shanghai', PEK:'Beijing', PKX:'Beijing', TPE:'Taipei', CRK:'Clark', LGW:'London', LHR:'London',
   STN:'London', CDG:'Paris', ORY:'Paris', EWR:'New York', JFK:'New York', LGA:'New York', IAD:'Washington', DCA:'Washington',
-  CTS:'Sapporo', NGO:'Nagoya', SIN:'Singapore', KUL:'Kuala Lumpur', HKT:'Phuket', MNL:'Manila' };
+  CTS:'Sapporo', ADB:'Izmir', NGO:'Nagoya', SIN:'Singapore', KUL:'Kuala Lumpur', HKT:'Phuket', MNL:'Manila' };
 const [airportsPath, countriesPath] = process.argv.slice(2);
 const countries = Object.fromEntries(parseCSV(readFileSync(countriesPath, 'utf8')).map(c => [c.code, c.name]));
 const out = [];

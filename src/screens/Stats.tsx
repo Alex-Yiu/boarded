@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Count, TopBar } from '../components/ui';
 import { MAX_PART, saveShowOnShares, saveTravelerParts, useTraveler } from '../lib/name';
+import { saveAutoTrips, useAutoTrips } from '../lib/trips';
 import { downloadBlob, exportBackup, importBackup } from '../lib/backup';
 import { EARTH_CIRCUMFERENCE_KM } from '../lib/geo';
 import { BADGES, totals, yearOf } from '../lib/stats';
@@ -15,6 +16,7 @@ export function Stats({ stubs, badges, year, setYear, onBack, onWrap, notify, on
   onBack: () => void; onWrap: (y: number) => void; notify: (t: string) => void; onPrivacy: () => void;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
+  const autoTrips = useAutoTrips();
   const [busy, setBusy] = useState(false);
   const now = new Date();
   const years = [...new Set([now.getFullYear(), ...stubs.map(yearOf)])].sort((a, b) => b - a);
@@ -66,6 +68,14 @@ export function Stats({ stubs, badges, year, setYear, onBack, onWrap, notify, on
         <label className="switch">
           <input type="checkbox" checked={showNameOnShares} onChange={e => saveShowOnShares(e.target.checked)} />
           <span><b>Show my name on shared images</b><br /><span className="hint">Off: shared stubs and your Wrap card stay anonymous.</span></span>
+        </label>
+      </div>
+
+      <div className="section-title"><h2 className="h2">Trips</h2></div>
+      <div className="card">
+        <label className="switch">
+          <input type="checkbox" checked={autoTrips} onChange={e => saveAutoTrips(e.target.checked)} />
+          <span><b>Group flights into trips automatically</b><br /><span className="hint">Connecting flights stack into one trip, like Manila → Tokyo → Seoul → Manila. Off: only trips you make yourself.</span></span>
         </label>
       </div>
 
