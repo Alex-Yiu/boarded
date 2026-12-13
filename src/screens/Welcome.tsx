@@ -1,4 +1,4 @@
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { useEffect, useState } from 'react';
 import { StubFront, type StubData } from '../components/StubCard';
 import { MAX_PART, stubName } from '../lib/name';
@@ -21,7 +21,7 @@ const HEROES: StubData[] = [
   stub('GMP', 'CJU', 'KE 1201', '27A', [st('tropical-palm', -6), st('tropical-snorkel', 9)]),
   stub('SYD', 'ZQN', 'QF 121', '9F', [st('mountain-snow', 7), st('mountain-ski', -9)]),
 ];
-const SHUFFLE_MS = 3600;
+const SHUFFLE_MS = 4200;
 
 type Name = { first: string; last: string };
 export function Welcome({ onScan, onSample, onPrivacy }: { onScan: (n: Name) => void; onSample: (n: Name) => void; onPrivacy: () => void }) {
@@ -32,7 +32,7 @@ export function Welcome({ onScan, onSample, onPrivacy }: { onScan: (n: Name) => 
   const still = useReducedMotion();
   const next = () => setI(x => (x + 1) % HEROES.length);
 
-  // Shuffle to the next stub every few seconds; pause while typing, in the background, or with Reduce Motion on.
+  // Flip the board to the next stub every few seconds; pause while typing, in the background, or with Reduce Motion on.
   useEffect(() => {
     if (typing || hidden || still) return;
     const t = setTimeout(next, i === 0 ? SHUFFLE_MS + 1200 : SHUFFLE_MS);
@@ -57,20 +57,11 @@ export function Welcome({ onScan, onSample, onPrivacy }: { onScan: (n: Name) => 
       </motion.p>
 
       <div className="stage">
-        <motion.div initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: .3, type: 'spring', stiffness: 120, damping: 16 }}>
+        <motion.div initial={{ y: 30, rotate: 0, opacity: 0 }} animate={{ y: 0, rotate: 2.5, opacity: 1 }} transition={{ delay: .3, type: 'spring', stiffness: 120, damping: 16 }}>
           <motion.div animate={{ y: [0, -6, 0] }} transition={{ repeat: Infinity, duration: 4.5, ease: 'easeInOut', delay: 1.6 }}>
             <Tilt>
-              <div className="deck" onClick={next} role="button" aria-label="Show another stub">
-                <div className="deck-ghost" style={{ transform: 'translate(-10px, 16px) rotate(-4deg)' }} />
-                <div className="deck-ghost" style={{ transform: 'translate(8px, 9px) rotate(5deg)', opacity: .8 }} />
-                <AnimatePresence initial={false} mode="popLayout">
-                  <motion.div key={i} className="deck-card"
-                    initial={{ y: 18, rotate: -2, opacity: 0, zIndex: 2 }}
-                    animate={{ y: 0, rotate: 2.5, opacity: 1, zIndex: 2, transition: { type: 'spring', stiffness: 170, damping: 20, delay: .12 } }}
-                    exit={{ x: '-118%', y: -14, rotate: -16, opacity: 0, zIndex: 3, transition: { duration: .55, ease: [0.4, 0, 0.2, 1] } }}>
-                    <StubFront stub={HEROES[i]} name={printed} popStickers popDelay={i === 0 ? .9 : .45} />
-                  </motion.div>
-                </AnimatePresence>
+              <div onClick={next} role="button" aria-label="Show another stub" style={{ cursor: 'pointer' }}>
+                <StubFront stub={HEROES[i]} name={printed} board popStickers popDelay={i === 0 ? .9 : .7} />
               </div>
             </Tilt>
           </motion.div>

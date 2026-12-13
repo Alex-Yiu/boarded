@@ -38,6 +38,8 @@ export default function App() {
   const [statsYear, setStatsYear] = useState<number | 'all'>(new Date().getFullYear());
   const [wrapYear, setWrapYear] = useState<number | null>(null);
   const [welcomePrivacy, setWelcomePrivacy] = useState(false);
+  // Preview builds only: always open on the welcome screen so it can be checked even with stubs saved.
+  const [peekWelcome, setPeekWelcome] = useState(import.meta.env.MODE === 'single');
   const [toast, setToast] = useState<{ id: number; text: React.ReactNode; icon?: React.ReactNode } | null>(null);
   const toastTimer = useRef<number>(undefined);
 
@@ -77,9 +79,12 @@ export default function App() {
 
   const startSample = async (n = { first: '', last: '' }) => { if (n.first.trim() || n.last.trim()) saveTravelerParts(n.first, n.last); setMeta('onboarded', true); reset({ name: 'new', drafts: draftsFromPass(parseBcbp(await randomSampleBcbp()), 'sample') }); };
 
-  if (!onboarded && !stubs.length) {
+  if (peekWelcome || (!onboarded && !stubs.length)) {
     if (welcomePrivacy) return <div className="app"><Privacy onBack={() => { setWelcomePrivacy(false); window.scrollTo({ top: 0 }); }} /></div>;
-    return <div className="app"><Welcome onPrivacy={() => { setWelcomePrivacy(true); window.scrollTo({ top: 0 }); }} onScan={n => { if (n.first.trim() || n.last.trim()) saveTravelerParts(n.first, n.last); setMeta('onboarded', true); reset({ name: 'scan' }); }} onSample={startSample} /></div>;
+    return <div className="app">
+      {peekWelcome && stubs.length > 0 && <button className="peek-skip" onClick={() => setPeekWelcome(false)}>Preview · Skip to my stubs →</button>}
+      <Welcome onPrivacy={() => { setWelcomePrivacy(true); window.scrollTo({ top: 0 }); }} onScan={n => { setPeekWelcome(false); if (n.first.trim() || n.last.trim()) saveTravelerParts(n.first, n.last); setMeta('onboarded', true); reset({ name: 'scan' }); }} onSample={n => { setPeekWelcome(false); return startSample(n); }} />
+    </div>;
   }
 
   const backupDue = stubs.length >= 3 && Date.now() - (lastBackup ?? 0) > BACKUP_EVERY_MS;

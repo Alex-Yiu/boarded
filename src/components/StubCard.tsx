@@ -1,5 +1,5 @@
-import { motion } from 'framer-motion';
-import { forwardRef, useId } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { forwardRef, useEffect, useId, useRef, useState } from 'react';
 import { cityName, getAirport } from '../lib/airports';
 import { FlagBand, flagFor } from './Flag';
 import { routeKm } from '../lib/geo';
@@ -42,6 +42,50 @@ function Stamp({ date, serial }: { date: string; serial?: number }) {
   );
 }
 
+/* ---------- departure-board flip ---------- */
+const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+
+/** Text that flips letter by letter, like a split-flap departure board, whenever it changes. */
+function Flap({ text, delay = 0, step = 60 }: { text: string; delay?: number; step?: number }) {
+  // Letters added after the first paint (a longer code or seat) flip in too, instead of popping up.
+  const painted = useRef(false);
+  useEffect(() => { painted.current = true; }, []);
+  return <span className="flap-word">{[...text].map((ch, i) => <FlapChar key={i} ch={ch} from={painted.current ? ' ' : ch} delay={delay + i * 90} step={step} />)}</span>;
+}
+
+function FlapChar({ ch, from, delay, step }: { ch: string; from: string; delay: number; step: number }) {
+  const [shown, setShown] = useState(from);
+  const [tick, setTick] = useState(0);
+  const prev = useRef(from);
+  useEffect(() => {
+    if (prev.current === ch) return;
+    prev.current = ch;
+    const flips = 5 + Math.floor(Math.random() * 4);
+    let n = 0, t = 0;
+    const run = () => {
+      n++;
+      setShown(n >= flips || ch === ' ' ? ch : GLYPHS[Math.floor(Math.random() * GLYPHS.length)]);
+      setTick(x => x + 1);
+      if (n < flips && ch !== ' ') t = window.setTimeout(run, step);
+    };
+    const start = window.setTimeout(run, delay);
+    return () => { clearTimeout(start); clearTimeout(t); };
+  }, [ch, delay, step]);
+  // The hidden final letter holds the width, so the line doesn't jiggle while letters cycle.
+  return <span className="flap"><span className="flap-size">{ch}</span><span key={tick} className={`flap-ch ${tick ? 'flip' : ''} ${shown !== ch ? 'mid' : ''}`}>{shown}</span></span>;
+}
+
+/** Flag strip that cross-fades to the next country's flag. */
+function FlagSwap({ country, offsetEm = 0 }: { country?: string; offsetEm?: number }) {
+  return (
+    <AnimatePresence initial={false}>
+      <motion.div key={country ?? 'none'} className="flag-swap" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: .5, delay: .15 } }} exit={{ opacity: 0, transition: { duration: .5, delay: .15 } }}>
+        {country && <FlagBand country={country} offsetEm={offsetEm} />}
+      </motion.div>
+    </AnimatePresence>
+  );
+}
+
 function Bars({ seed }: { seed: string }) {
   // Decorative only: not a real barcode, so a shared stub leaks nothing.
   let h = 0; for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0;
@@ -67,11 +111,13 @@ interface Props {
   popStickers?: boolean;
   /** Seconds before stickers pop on (default suits the printing animation). */
   popDelay?: number;
+  /** Departure-board mode: when the stub changes, codes and flight details flip letter by letter. */
+  board?: boolean;
   onStickerTap?: (index: number) => void;
   selectedSticker?: number | null;
 }
 
-export const StubFront = forwardRef<HTMLDivElement, Props>(function StubFront({ stub, serial, name, popStickers, popDelay = 0.9, onStickerTap, selectedSticker }, ref) {
+export const StubFront = forwardRef<HTMLDivElement, Props>(function StubFront({ stub, serial, name, popStickers, popDelay = 0.9, board, onStickerTap, selectedSticker }, ref) {
   const theme = themeForAirport(stub.to);
   const country = getAirport(stub.to)?.country;
   const flag = flagFor(country);
@@ -84,28 +130,37 @@ export const StubFront = forwardRef<HTMLDivElement, Props>(function StubFront({ 
         <div className="stub-paper">
           <div className="stub-main">
             <div className="stub-head">
-              {flag && <FlagBand country={country!} />}
+              {board ? <FlagSwap country={flag ? country : undefined} /> : flag && <FlagBand country={country!} />}
               <span className="logo">Boarded</span><span className="kind">{stub.from}–{stub.to}</span>
             </div>
             <div className="stub-body">
               <div className="stub-route">
-                <span className="stub-code">{stub.from}</span>
+                <span className="stub-code">{board ? <Flap text={stub.from} /> : stub.from}</span>
                 <Plane />
-                <span className="stub-code">{stub.to}</span>
+                <span className="stub-code">{board ? <Flap text={stub.to} delay={280} /> : stub.to}</span>
               </div>
-              <div className="stub-cities">{cityName(stub.from)} → {cityName(stub.to)}</div>
-              {km > 0 && <div className="stub-km">≈ {formatKm(km)} KM</div>}
+              {board ? (
+                <AnimatePresence initial={false} mode="wait">
+                  <motion.div key={`${stub.from}${stub.to}`} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0, transition: { delay: .5 } }} exit={{ opacity: 0, transition: { duration: .15 } }}>
+                    <div className="stub-cities">{cityName(stub.from)} → {cityName(stub.to)}</div>
+                    {km > 0 && <div className="stub-km">≈ {formatKm(km)} KM</div>}
+                  </motion.div>
+                </AnimatePresence>
+              ) : <>
+                <div className="stub-cities">{cityName(stub.from)} → {cityName(stub.to)}</div>
+                {km > 0 && <div className="stub-km">≈ {formatKm(km)} KM</div>}
+              </>}
               {name && <div className="stub-pax"><span className="k">Passenger</span><span className="v">{name}</span></div>}
               <div className="stub-fields">
                 <div><div className="k">Date</div><div className="v">{stubDate(stub.date)}</div></div>
-                <div><div className="k">Flight</div><div className="v">{stub.flightNo || '—'}</div></div>
-                <div><div className="k">Seat</div><div className="v">{stub.seat || '—'}</div></div>
+                <div><div className="k">Flight</div><div className="v">{board ? <Flap text={stub.flightNo || '—'} delay={420} step={45} /> : stub.flightNo || '—'}</div></div>
+                <div><div className="k">Seat</div><div className="v">{board ? <Flap text={stub.seat || '—'} delay={560} step={45} /> : stub.seat || '—'}</div></div>
                 <div><div className="k">Class</div><div className="v">{shortClass(stub.cabinClass)}</div></div>
               </div>
             </div>
           </div>
           <div className="stub-tear">
-            <div className="head">{flag && <FlagBand country={country!} offsetEm={27.6} />}</div>
+            <div className="head">{board ? <FlagSwap country={flag ? country : undefined} offsetEm={27.6} /> : flag && <FlagBand country={country!} offsetEm={27.6} />}</div>
             <Stamp date={stub.date} serial={serial} />
             <div className="stub-year">{year}</div>
             <Bars seed={`${stub.from}${stub.to}${stub.date}`} />
