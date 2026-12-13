@@ -1,12 +1,13 @@
 import { APP_VERSION, db, getMeta, setMeta } from './db';
 import { blobToDataURL, dataURLToBlob } from './photo';
 import type { Stub } from './types';
+import { NO_EDITS, type TripEdits } from './trips';
 
 interface BackupFile {
   app: 'boarded'; version: string; exportedAt: string;
   stubs: (Omit<Stub, 'photo'> & { photo?: string })[];
   badges: { id: string; unlockedAt: number }[];
-  settings?: { travelerName?: string; travelerFirst?: string; travelerLast?: string; showNameOnShares?: boolean };
+  settings?: { travelerName?: string; travelerFirst?: string; travelerLast?: string; showNameOnShares?: boolean; tripEdits?: TripEdits };
 }
 
 export async function exportBackup(): Promise<Blob> {
@@ -15,7 +16,7 @@ export async function exportBackup(): Promise<Blob> {
     app: 'boarded', version: APP_VERSION, exportedAt: new Date().toISOString(),
     stubs: await Promise.all(stubs.map(async s => ({ ...s, photo: s.photo ? await blobToDataURL(s.photo) : undefined }))),
     badges: await db.badges.toArray(),
-    settings: { travelerFirst: await getMeta<string>('travelerFirst'), travelerLast: await getMeta<string>('travelerLast'), showNameOnShares: await getMeta<boolean>('showNameOnShares') },
+    settings: { travelerFirst: await getMeta<string>('travelerFirst'), travelerLast: await getMeta<string>('travelerLast'), showNameOnShares: await getMeta<boolean>('showNameOnShares'), tripEdits: await getMeta<TripEdits>('tripEdits') },
   };
   await setMeta('lastBackupAt', Date.now());
   return new Blob([JSON.stringify(out)], { type: 'application/json' });
@@ -38,6 +39,16 @@ export async function importBackup(file: Blob): Promise<number> {
     if (st.travelerLast) await setMeta('travelerLast', st.travelerLast);
   }
   if (data.settings?.showNameOnShares !== undefined) await setMeta('showNameOnShares', data.settings.showNameOnShares);
+  const te = data.settings?.tripEdits;
+  if (te && typeof te === 'object') {
+    const cur = (await getMeta<TripEdits>('tripEdits')) ?? NO_EDITS;
+    const strs = (x: unknown) => Array.isArray(x) ? x.filter((v): v is string => typeof v === 'string') : [];
+    await setMeta('tripEdits', {
+      names: { ...cur.names, ...(te.names && typeof te.names === 'object' ? te.names : {}) },
+      splits: [...new Set([...cur.splits, ...strs(te.splits)])],
+      joins: [...new Set([...cur.joins, ...strs(te.joins)])],
+    });
+  }
   await setMeta('lastBackupAt', Date.now());
   return stubs.length;
 }

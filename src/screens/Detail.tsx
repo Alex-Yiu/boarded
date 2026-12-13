@@ -9,9 +9,10 @@ import { nodeToPng, shareOrDownload } from '../lib/share';
 import { formatKm, isInternational } from '../lib/stats';
 import { getAirport } from '../lib/airports';
 import type { Stub } from '../lib/types';
+import { joinToPrevious, type Trip } from '../lib/trips';
 
-export function Detail({ stub, serial, travelerName, showNameOnShares, onBack, onEdit, notify }: {
-  stub: Stub; serial?: number; travelerName: string; showNameOnShares: boolean; onBack: () => void; onEdit: () => void; notify: (t: string) => void;
+export function Detail({ stub, trip, prevFlight, nextFlight, serial, travelerName, showNameOnShares, onBack, onEdit, notify }: {
+  stub: Stub; trip?: Trip; prevFlight?: Stub; nextFlight?: Stub; serial?: number; travelerName: string; showNameOnShares: boolean; onBack: () => void; onEdit: () => void; notify: (t: string) => void;
 }) {
   const [flipped, setFlipped] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -71,6 +72,23 @@ export function Detail({ stub, serial, travelerName, showNameOnShares, onBack, o
         <Row k="Added by" v={stub.source === 'manual' ? 'Typing it in' : stub.source === 'sample' ? 'Sample pass' : 'Scanning the barcode'} />
       </div>
 
+      {trip ? (
+        <div className="card trip-card">
+          <div className="k">Trip</div>
+          <div className="v">{trip.name}</div>
+          <div className="s">{trip.dates} · {trip.stubs.map(s => s.from).concat(trip.stubs[trip.stubs.length - 1].to).join(' → ')}</div>
+        </div>
+      ) : (prevFlight || nextFlight) && (
+        <div className="card trip-card">
+          <div className="k">Make it a trip</div>
+          <div className="s">Group this flight with the one before or after it.</div>
+          <div className="trip-actions" style={{ marginTop: 10 }}>
+            {prevFlight && <button className="chip" onClick={async () => { await joinToPrevious(stub.id); notify('Added to a trip'); }}>+ With {prevFlight.from}–{prevFlight.to} · {short(prevFlight.date)}</button>}
+            {nextFlight && <button className="chip" onClick={async () => { await joinToPrevious(nextFlight.id); notify('Added to a trip'); }}>+ With {nextFlight.from}–{nextFlight.to} · {short(nextFlight.date)}</button>}
+          </div>
+        </div>
+      )}
+
       <div style={{ textAlign: 'center', marginTop: 18 }}>
         <button className="link" style={{ color: 'var(--red-d)' }} onClick={() => setConfirmDelete(true)}><Icon name="trash" size={16} /> Delete this stub</button>
       </div>
@@ -95,3 +113,5 @@ function Row({ k, v }: { k: string; v: string }) {
     </div>
   );
 }
+
+const short = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });

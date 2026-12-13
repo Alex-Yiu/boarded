@@ -2,6 +2,7 @@
 // The die-cut white border, soft shadow and a light paper grain are added by
 // <Sticker> with an SVG filter, so each drawing stays simple.
 import type { ReactNode } from 'react';
+import { Aurora, Beanie, Cabin, Castle, Cocoa, Columns, Flake, Gondola, Lantern, Mitten, OldMap, OldTown, Onsen, Pagoda, Pyramids, Torii } from './packs';
 
 type P = string; // unique id prefix for gradients inside one sticker instance
 
@@ -646,6 +647,22 @@ export const STICKERS: Record<string, StickerDef> = Object.fromEntries(([
   ['mountain-snowboard', 'Snowboard', 'mountain', Snowboard],
   ['mountain-boot', 'Hiking boot', 'mountain', Boot],
   ['mountain-fire', 'Campfire', 'mountain', Fire],
+  ['snow-flake', 'Snowflake', 'snow', Flake],
+  ['snow-cocoa', 'Hot cocoa', 'snow', Cocoa],
+  ['snow-mitten', 'Mitten', 'snow', Mitten],
+  ['snow-beanie', 'Beanie', 'snow', Beanie],
+  ['snow-cabin', 'Snowy cabin', 'snow', Cabin],
+  ['snow-aurora', 'Northern lights', 'snow', Aurora],
+  ['snow-gondola', 'Gondola', 'snow', Gondola],
+  ['snow-onsen', 'Hot spring', 'snow', Onsen],
+  ['historic-pagoda', 'Pagoda', 'historic', Pagoda],
+  ['historic-torii', 'Torii gate', 'historic', Torii],
+  ['historic-castle', 'Castle', 'historic', Castle],
+  ['historic-columns', 'Old temple', 'historic', Columns],
+  ['historic-pyramids', 'Pyramids', 'historic', Pyramids],
+  ['historic-oldtown', 'Old town', 'historic', OldTown],
+  ['historic-lantern', 'Lantern', 'historic', Lantern],
+  ['historic-map', 'Old map', 'historic', OldMap],
   ['default-plane', 'Plane', 'default', Plane],
   ['default-suitcase', 'Suitcase', 'default', Suitcase],
   ['default-passport', 'Passport', 'default', Passport],

@@ -20,14 +20,13 @@ function parseCSV(text) {
   return body.map(r => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ''])));
 }
 
-// Theme tags. v1 ships tropical / city / mountain stickers; snow and historic are
-// tagged ahead of time and fall back to the default stickers until they ship.
+// Theme tags: which sticker set an airport suggests (untagged airports use Classic).
 const THEMES = {
   tropical: 'ENI IAO MPH KLO PPS TAG CEB USU DGT DVO ILO BCD CYP TAC CGY GES ZAM RXS SJI OZC PAG SWL CRM VRC BSO DPL TUG IGN MBT RZP TDG DPS LOP HKT KBV USM MLE CXR PQC DAD LGK BKI PEN HNL OGG KOA LIH ITO CUN PVR NAN PPT GUM SPN ROR OKA ISG MMY CJU SYX CNS OOL MRU SEZ ZNZ PUJ MBJ NAS SJU AUA BGI',
   city: 'MNL CRK NRT HND KIX ITM NGO FUK ICN GMP PUS SIN HKG MFM TPE TSA KHH BKK DMK KUL SGN HAN CGK PEK PKX PVG SHA CAN SZX DXB DOH AUH JFK LGA EWR LAX SFO ORD LHR LGW STN CDG ORY AMS FRA MUC BER SYD MEL YVR YYZ SEA BOS IAD DCA MIA ATL DFW IAH LAS BCN MAD IST SAW DEL BOM BLR RUH JED KWI BAH MCT PER BNE AKL MAN DUB BRU CPH ARN MXP LIN LIS PRG WAW BUD VIE GRU EZE SCL MEX YUL CHI NYC',
   mountain: 'BAG KTM PKR LUA PBH ZQN LXA INN BZN JAC ASE EGE HDN SUN YLW CNX DLI SXR IXL CUZ LPB GVA SLC DEN BRX TMS',
-  snow: 'CTS AKJ ZRH OSL HEL RVN KEF TOS ANC FAI YXY YZF LYR IVL',
-  historic: 'FCO CIA LAO ATH CAI SIP VCE FLR NAP KRK EDI SAH LXR AGR JAI VNS REP LPQ HUI',
+  snow: 'CTS AKJ ZRH OSL HEL RVN KEF TOS ANC FAI YXY YZF LYR IVL HKD AOJ HRB KTT',
+  historic: 'FCO CIA LAO ATH CAI SIP VCE FLR NAP KRK EDI SAH LXR AGR JAI VNS REP LPQ HUI XIY YIA JOG DBV MLA AQJ RAK FEZ ISP BHK SKD NYU HER',
 };
 const themeOf = {};
 for (const [t, list] of Object.entries(THEMES)) for (const c of list.split(/\s+/)) themeOf[c] ??= t;

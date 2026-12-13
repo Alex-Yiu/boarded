@@ -9,7 +9,8 @@ import { withYear, type Draft } from '../lib/draft';
 import { cleanName, MAX_NAME } from '../lib/name';
 import { compressPhoto } from '../lib/photo';
 import { randomTilt, themeForAirport } from '../lib/stickers';
-import { THEMES } from '../lib/themes';
+import { getAirport } from '../lib/airports';
+import { stickerThemeFor, THEMES } from '../lib/themes';
 import type { PlacedSticker, Stub } from '../lib/types';
 import { STICKERS } from '../stickers/art';
 import { Sticker } from '../stickers/Sticker';
@@ -46,7 +47,7 @@ export function NewStub({ drafts, editing, unlockedRare, travelerName, onDone, o
     update({ date: `${y}-${mm}-${mm === '02' && dd === '29' && !leap ? '28' : dd}` });
   };
   const prettyDate = new Date(`${d.date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'long' });
-  const theme = themeForAirport(d.to);
+  const theme = stickerThemeFor(themeForAirport(d.to), getAirport(d.to)?.country, d.date);
   const has = (id: string) => d.stickers.some(s => s.id === id);
   const full = d.stickers.length >= MAX_STICKERS;
 
@@ -111,7 +112,7 @@ export function NewStub({ drafts, editing, unlockedRare, travelerName, onDone, o
             <div className="eyebrow">Stickers · optional</div>
             <span className="hint">{d.stickers.length}/{MAX_STICKERS}</span>
           </div>
-          <div className="hint" style={{ marginTop: -4 }}>Picked for {cityName(d.to)}. Tap to add; tap one on the stub to remove it.</div>
+          <div className="hint" style={{ marginTop: -4 }}>Picked for {cityName(d.to)}{theme.id === 'snow' && themeForAirport(d.to).id !== 'snow' ? ' in winter' : ''}. Tap to add; tap one on the stub to remove it.</div>
           <div className="sticker-row">
             {theme.stickers.map(id => (
               <motion.button key={id} className={`sticker-opt ${has(id) ? 'on' : ''}`} onClick={() => toggleSticker(id)}
@@ -177,7 +178,7 @@ function StickerPicker({ start, selected, full, unlockedRare, onToggle, onDone }
         <h2 className="h2">Stickers</h2>
         <button className="btn small" onClick={onDone}>Done</button>
       </div>
-      <div className="picker-tabs">
+      <div className="picker-tabs" ref={el => { el?.querySelector('.chip.on')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }}>
         {tabs.map(t => <button key={t.id} className={`chip ${t.id === tab ? 'on' : ''}`} onClick={() => setTab(t.id)}>{t.label}</button>)}
       </div>
       <div className="picker-grid">

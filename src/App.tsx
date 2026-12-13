@@ -20,6 +20,8 @@ import { Boot } from './components/Boot';
 import { Privacy } from './screens/Privacy';
 import { Wrap } from './screens/Wrap';
 import { saveTravelerParts, useTraveler } from './lib/name';
+import { groupTrips, useTripEdits, type Group } from './lib/trips';
+import { yearOf } from './lib/stats';
 
 type Route =
   | { name: 'welcome' } | { name: 'collection' } | { name: 'scan' }
@@ -34,6 +36,7 @@ export default function App() {
   const onboarded = useLiveQuery(() => getMeta<boolean>('onboarded'), [], 'loading' as const);
   const { name: travelerName, friendly: friendlyName, showOnShares } = useTraveler();
   const lastBackup = useLiveQuery(() => getMeta<number>('lastBackupAt'), []);
+  const tripEdits = useTripEdits();
   const [stack, setStack] = useState<Route[]>([{ name: 'collection' }]);
   const [year, setYear] = useState(new Date().getFullYear());
   const [statsYear, setStatsYear] = useState<number | 'all'>(new Date().getFullYear());
@@ -96,6 +99,16 @@ export default function App() {
 
   const backupDue = stubs.length >= 3 && Date.now() - (lastBackup ?? 0) > BACKUP_EVERY_MS;
   const current = route.name === 'detail' ? stubs.find(s => s.id === route.id) : undefined;
+  // The trip this stub is in, or the flights either side of it (to make a trip with).
+  const tripCtx = (() => {
+    if (!current) return {};
+    const groups = groupTrips(stubs.filter(s => yearOf(s) === yearOf(current)), tripEdits);
+    const i = groups.findIndex(g => g.kind === 'trip' ? g.trip.stubs.includes(current) : g.stub === current);
+    const g = groups[i];
+    if (g?.kind === 'trip') return { trip: g.trip };
+    const edge = (x?: Group, last = false) => !x ? undefined : x.kind === 'trip' ? x.trip.stubs[last ? x.trip.stubs.length - 1 : 0] : x.stub;
+    return { prev: edge(groups[i - 1], true), next: edge(groups[i + 1]) };
+  })();
 
   return (
     <div className="app">
@@ -120,7 +133,7 @@ export default function App() {
               }} />
           )}
           {route.name === 'detail' && current && (
-            <Detail stub={current} serial={serials.get(current.id)} travelerName={travelerName} showNameOnShares={showOnShares} onBack={back} notify={notify}
+            <Detail stub={current} trip={tripCtx.trip} prevFlight={tripCtx.prev} nextFlight={tripCtx.next} serial={serials.get(current.id)} travelerName={travelerName} showNameOnShares={showOnShares} onBack={back} notify={notify}
               onEdit={() => push({ name: 'new', drafts: [{ ...current }], editing: true })} />
           )}
           {route.name === 'detail' && !current && <div className="empty"><p>That stub is gone.</p><button className="btn" onClick={back}>Back</button></div>}
