@@ -23,7 +23,7 @@ function CountUp({ to, decimals = 0 }: { to: number; decimals?: number }) {
   useEffect(() => { const c = animate(v, to, { duration: 1.6, ease: [0.2, 0.8, 0.2, 1] }); return c.stop; }, [to, v]);
   return <motion.span>{text}</motion.span>;
 }
-const rise = (d = 0) => ({ initial: { y: 28, opacity: 0, filter: 'blur(6px)' }, animate: { y: 0, opacity: 1, filter: 'blur(0px)' }, transition: { delay: d, duration: .8, ease: [0.2, 0.8, 0.2, 1] as const } });
+const rise = (d = 0) => ({ initial: { y: 28, opacity: 0 }, animate: { y: 0, opacity: 1 }, transition: { delay: d, duration: .8, ease: [0.2, 0.8, 0.2, 1] as const } });
 const fade = (d = 0) => ({ initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { delay: d, duration: .8 } });
 const pop = (d = 0, r = 0) => ({ initial: { scale: 0, rotate: r - 25 }, animate: { scale: 1, rotate: r }, transition: { delay: d, type: 'spring' as const, stiffness: 260, damping: 16 } });
 
@@ -115,12 +115,12 @@ function SeatPlane({ pick }: { pick: 'window' | 'aisle' | 'middle' }) {
       <path d="M141,34 Q150,27 159,34 L157,39 Q150,35 143,39 Z" fill={INK} fillOpacity=".75" />
       {/* seats */}
       {rows.map((y, r) => cols.map((x, c) => {
-        const on = hi.includes(c), you = r === youRow && c === youCol;
+        const on = hi.includes(c);
         return (
           <motion.rect key={`${r}-${c}`} x={x} y={y} width="5" height="6" rx="1.4"
             initial={{ opacity: 0 }} animate={{ opacity: on ? 1 : .22, fill: on ? RED : INK }}
             transition={{ delay: .2 + r * .025, duration: .4, fill: { delay: .8 + r * .03 } }}
-            style={you ? { filter: 'drop-shadow(0 0 3px rgba(229,67,47,.9))' } : undefined} />
+/>
         );
       }))}
       <motion.g initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.8 }}>

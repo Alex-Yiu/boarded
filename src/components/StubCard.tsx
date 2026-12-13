@@ -79,33 +79,35 @@ export const StubFront = forwardRef<HTMLDivElement, Props>(function StubFront({ 
   return (
     <div className="stub-wrap" ref={ref}>
       <div className="stub" style={{ '--accent': accent, '--accent2': theme.accent2 } as React.CSSProperties} data-flag={flag ? '' : undefined}>
-        <div className="stub-main">
-          <div className="stub-head">
-            {flag && <FlagBand country={country!} />}
-            <span className="logo">Boarded</span><span className="kind">{stub.from}–{stub.to}</span>
-          </div>
-          <div className="stub-body">
-            <div className="stub-route">
-              <span className="stub-code">{stub.from}</span>
-              <Plane />
-              <span className="stub-code">{stub.to}</span>
+        <div className="stub-paper">
+          <div className="stub-main">
+            <div className="stub-head">
+              {flag && <FlagBand country={country!} />}
+              <span className="logo">Boarded</span><span className="kind">{stub.from}–{stub.to}</span>
             </div>
-            <div className="stub-cities">{cityName(stub.from)} → {cityName(stub.to)}</div>
-            {km > 0 && <div className="stub-km">≈ {formatKm(km)} KM</div>}
-            {name && <div className="stub-pax"><span className="k">Passenger</span><span className="v">{name}</span></div>}
-            <div className="stub-fields">
-              <div><div className="k">Date</div><div className="v">{stubDate(stub.date)}</div></div>
-              <div><div className="k">Flight</div><div className="v">{stub.flightNo || '—'}</div></div>
-              <div><div className="k">Seat</div><div className="v">{stub.seat || '—'}</div></div>
-              <div><div className="k">Class</div><div className="v">{shortClass(stub.cabinClass)}</div></div>
+            <div className="stub-body">
+              <div className="stub-route">
+                <span className="stub-code">{stub.from}</span>
+                <Plane />
+                <span className="stub-code">{stub.to}</span>
+              </div>
+              <div className="stub-cities">{cityName(stub.from)} → {cityName(stub.to)}</div>
+              {km > 0 && <div className="stub-km">≈ {formatKm(km)} KM</div>}
+              {name && <div className="stub-pax"><span className="k">Passenger</span><span className="v">{name}</span></div>}
+              <div className="stub-fields">
+                <div><div className="k">Date</div><div className="v">{stubDate(stub.date)}</div></div>
+                <div><div className="k">Flight</div><div className="v">{stub.flightNo || '—'}</div></div>
+                <div><div className="k">Seat</div><div className="v">{stub.seat || '—'}</div></div>
+                <div><div className="k">Class</div><div className="v">{shortClass(stub.cabinClass)}</div></div>
+              </div>
             </div>
           </div>
-        </div>
-        <div className="stub-tear">
-          <div className="head">{flag && <FlagBand country={country!} offsetEm={27.6} />}</div>
-          <Stamp date={stub.date} serial={serial} />
-          <div className="stub-year">{year}</div>
-          <Bars seed={`${stub.from}${stub.to}${stub.date}`} />
+          <div className="stub-tear">
+            <div className="head">{flag && <FlagBand country={country!} offsetEm={27.6} />}</div>
+            <Stamp date={stub.date} serial={serial} />
+            <div className="stub-year">{year}</div>
+            <Bars seed={`${stub.from}${stub.to}${stub.date}`} />
+          </div>
         </div>
         <StickerLayer stickers={stub.stickers} pop={popStickers} onTap={onStickerTap} selected={selectedSticker} />
       </div>

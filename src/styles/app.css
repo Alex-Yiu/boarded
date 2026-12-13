@@ -144,9 +144,12 @@ input, select, textarea { font: inherit; color: inherit; }
   --accent: var(--ink); --s-ink: var(--ink);
   position: relative; font-size: 2.78cqw; /* 10px at 360px; everything inside is in em */
   aspect-ratio: 360 / 212;
-  display: grid; grid-template-columns: 1fr 8.4em;
-  filter: drop-shadow(0 .1em .15em rgba(22, 24, 29, .08)) drop-shadow(0 .8em 1.4em rgba(22, 24, 29, .14));
   user-select: none;
+}
+/* The paper carries the shadow filter; stickers sit outside it so iOS keeps them sharp. */
+.stub-paper {
+  position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 8.4em;
+  filter: drop-shadow(0 .1em .15em rgba(22, 24, 29, .08)) drop-shadow(0 .8em 1.4em rgba(22, 24, 29, .14));
 }
 .stub-main, .stub-tear {
   position: relative; background-color: var(--paper);
@@ -404,3 +407,14 @@ input, select, textarea { font: inherit; color: inherit; }
 .slide-share { position: absolute; right: 16px; bottom: 12px; z-index: 6; display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 600;
   background: rgba(127, 127, 127, .2); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 .slide-capture { position: absolute; inset: 0; color: inherit; }
+
+/* ---------- stickers: die-cut border + shadow without SVG filters (sharp on iOS) ---------- */
+.sticker { overflow: visible; }
+.st-cut *, .st-shadow * {
+  fill: #fffaf0 !important; stroke: #fffaf0 !important; stroke-width: 11px !important;
+  stroke-linejoin: round !important; stroke-linecap: round !important; stroke-dasharray: none !important;
+  opacity: 1 !important; fill-opacity: 1 !important; stroke-opacity: 1 !important;
+}
+.st-shadow * { fill: #1d2a4d !important; stroke: #1d2a4d !important; }
+.st-shadow { opacity: .13; }
+.st-cut text, .st-shadow text { stroke-width: 8px !important; }

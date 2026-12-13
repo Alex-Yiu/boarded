@@ -88,7 +88,7 @@ export default function App() {
   return (
     <div className="app">
       <AnimatePresence mode="wait">
-        <motion.div key={stack.length + route.name} initial={{ opacity: 0, x: 36, filter: 'blur(4px)' }} animate={{ opacity: 1, x: 0, filter: 'blur(0px)' }} exit={{ opacity: 0, x: -24, filter: 'blur(4px)' }} transition={{ type: 'spring', stiffness: 320, damping: 32, mass: .8 }}>
+        <motion.div key={stack.length + route.name} initial={{ opacity: 0, x: 36 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ type: 'spring', stiffness: 320, damping: 32, mass: .8 }}>
           {route.name === 'collection' && (
             <Collection stubs={stubs} serials={serials} travelerName={travelerName} year={year} setYear={setYear}
               onOpen={id => push({ name: 'detail', id })} onStats={() => push({ name: 'stats' })}

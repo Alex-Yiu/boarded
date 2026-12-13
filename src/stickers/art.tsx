@@ -289,17 +289,17 @@ function Neon(p: P) {
   return (
     <>
       <defs>
-        <filter id={`${p}glow`} x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="3" /></filter>
         <linearGradient id={`${p}b`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#262e45" /><stop offset="1" stopColor={C.slateD} /></linearGradient>
       </defs>
       <path d="M38,18 V10 M82,18 V10" stroke={C.slateL} strokeWidth="2" strokeLinecap="round" />
       <rect x="14" y="18" width="92" height="88" rx="18" fill={`url(#${p}b)`} />
       <rect x="20" y="24" width="80" height="76" rx="13" fill="none" stroke="#fff" strokeOpacity=".07" strokeWidth="1.5" />
-      <path d={heart} fill="none" stroke={C.pink} strokeWidth="10" opacity=".7" filter={`url(#${p}glow)`} />
+      <path d={heart} fill="none" stroke={C.pink} strokeWidth="14" opacity=".12" strokeLinejoin="round" />
+      <path d={heart} fill="none" stroke={C.pink} strokeWidth="9" opacity=".22" strokeLinejoin="round" />
       <path d={heart} fill="none" stroke={C.pink} strokeWidth="5" strokeLinejoin="round" />
       <path d={heart} fill="none" stroke="#ffe3ec" strokeWidth="1.8" strokeLinejoin="round" />
       <g fontFamily="'Big Shoulders Display', sans-serif" fontWeight={800} fontSize="17" letterSpacing="4" textAnchor="middle">
-        <text x="61" y="92" fill="none" stroke={C.yellow} strokeWidth="4" opacity=".55" filter={`url(#${p}glow)`}>OPEN</text>
+        <text x="61" y="92" fill="none" stroke={C.yellow} strokeWidth="5" opacity=".2">OPEN</text>
         <text x="61" y="92" fill="none" stroke={C.yellow} strokeWidth="1.6">OPEN</text>
         <text x="61" y="92" fill="none" stroke="#fff6d0" strokeWidth=".6">OPEN</text>
       </g>
